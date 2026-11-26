@@ -1,4 +1,6 @@
 (function () {
+  /* 动态接口在本服务器上（主站是 GitHub Pages），统一前缀 */
+  var API_BASE = (window.__BLOG_API_BASE__ || '').replace(/\/$/, '');
   var POS_KEY = 'music-dock-pos';
   /* Cover proxy: netease originals are low-res; route them through
      /meting/cover for LANCZOS resize + sharpen, cached server-side.
@@ -6,9 +8,9 @@
      Falls back to the raw URL if the proxy ever fails. */
   function coverUrl(u) {
     if (!u) return '';
-    if (u.indexOf('/meting/cover') === 0 || u.indexOf('data:') === 0) return u;
+    if (u.indexOf('/meting/cover') !== -1 || u.indexOf('data:') === 0) return u;
     if (/^https?:\/\//.test(u) && /music\.126\.net\//.test(u)) {
-      return '/meting/cover?url=' + encodeURIComponent(u);
+      return API_BASE + '/meting/cover?url=' + encodeURIComponent(u);
     }
     return u;
   }
@@ -56,7 +58,7 @@
      2) 备用 —— 自建服务挂了也不至于整个音乐页白屏。
      换源只改这个数组，渲染逻辑不用动。 */
   var METING_APIS = [
-    '/meting/',
+    API_BASE + '/meting/',
     'https://api.injahow.cn/meting/',
     'https://api.i-meto.com/meting/api'
   ];

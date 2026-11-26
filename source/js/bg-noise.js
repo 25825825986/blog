@@ -10,7 +10,10 @@
 
   var VOLUME_KEY = 'bg-noise-volume-v1';
   var BTN_ID = 'bg-noise-toggle';
-  var API = '/meting/?server=netease&type=url&level=standard&id=';
+  /* 主站已迁到 GitHub Pages，动态接口仍在本服务器，必须用绝对地址。
+     window.__BLOG_API_BASE__ 由 _config.butterfly.yml 的 inject.head 注入。 */
+  var API_BASE = (window.__BLOG_API_BASE__ || '').replace(/\/$/, '');
+  var API = API_BASE + '/meting/?server=netease&type=url&level=standard&id=';
   var URL_TTL = 10 * 60 * 1000;
   var CEIL = 0.9;
 

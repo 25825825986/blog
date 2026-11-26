@@ -1215,7 +1215,10 @@ css_prefix: true
 # Inject
 # 插入代码到 head（在 '</head>' 标签之前）和底部（在 '</body>' 标签之前）
 inject:
-  head: 
+  head:
+  # 动态接口（音乐解析 / 图片床 / 看板娘对话）跑在自建服务器上，主站是 GitHub Pages，
+  # 前端必须用绝对地址访问它们。换服务器 IP 时只改下面这一行。
+  - <script>window.__BLOG_API_BASE__='https://47.98.233.253';</script> 
   # 音乐播放器：APlayer + MetingJS
   - <link rel="stylesheet" href="/css/music.css?v=20261119-mp9">
   # 背景音：独立白噪音小条，与音乐播放器分开

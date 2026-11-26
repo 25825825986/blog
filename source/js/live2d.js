@@ -16,7 +16,7 @@
   var CFG = {
     vendor: '/live2d/vendor/',
     model: '/live2d/models/feiyu/feiyu.model3.json',
-    api: '/api/chat',
+    api: (window.__BLOG_API_BASE__ || '') + '/api/chat',
     delay: 2600,
     turns: 8
   };
