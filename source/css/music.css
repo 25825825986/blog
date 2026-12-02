@@ -1285,7 +1285,14 @@ body.np-on #music-dock { opacity: 0; pointer-events: none; }
 .np-v2 .np-bg {
   inset: -15%; opacity: .09; filter: blur(52px) saturate(.5);
   transform: scale(1.1); background-position: 28% 48%;
-  animation: none !important;
+  animation: np-bg-drift 46s ease-in-out infinite alternate;
+  will-change: transform;
+}
+.np-v2.is-paused .np-bg { animation-play-state: paused; }
+/* 封面在背后缓慢漂移，像隔着毛玻璃的光在动；幅度很小，不抢歌词 */
+@keyframes np-bg-drift {
+  from { transform: scale(1.1) translate3d(-1.4%, -1%, 0); }
+  to   { transform: scale(1.17) translate3d(1.6%, 1.2%, 0); }
 }
 .np-v2 .np-veil {
   background:
@@ -1491,4 +1498,116 @@ body.np-on .l2d { visibility: hidden; }
 }
 @media (max-height: 650px) and (min-width: 701px) { .np-header { height: 70px; padding-block: 15px; } .np-v2 .np-stage { top: 70px; bottom: 136px; } .np-v2 .np-art-wrap { max-width: min(32vh, var(--np-art-max, 9999px)); } .np-v2 .np-meta { margin-top: 15px; } .np-v2 .np-title { font-size: 28px; } .np-lyric-side { height: 95%; } .np-console { padding-bottom: 12px; } .np-bottom { padding-top: 7px; min-height: 60px; } }
 @media (max-height: 650px) and (max-width: 700px) { .np-v2 .np-stage { gap: 15px; top: 73px; bottom: 129px; } .np-art-wrap { width: 72px; flex-basis: 72px; } .np-v2 .np-title { font-size: 24px; } .np-lyric-heading, .np-lyric-foot { display: none; } .np-console { padding-bottom: 8px; } .np-bottom { padding-top: 0; } }
+
+/* ============================================================
+   沉浸页动态效果
+   对位汽水音乐 / QQ音乐 / 酷狗播放页的几件事：封面呼吸与斜光、
+   封面主色氛围光、浮尘、当前歌词行呼吸、切歌转场、唱片微旋。
+   全部只动 transform / opacity；播放与暂停切换时整体冻结或恢复，
+   prefers-reduced-motion 由上一条通用规则统一关掉。
+   ============================================================ */
+
+/* 封面缓慢呼吸：推近一点再退回来，像镜头在靠近 */
+.np-v2 .np-cover img {
+  transform-origin: 50% 50%;
+  animation: np-breathe 18s ease-in-out infinite alternate;
+  animation-play-state: paused;
+  will-change: transform;
+}
+.np-v2.is-playing .np-cover img { animation-play-state: running; }
+@keyframes np-breathe {
+  from { transform: scale(1.006); }
+  to   { transform: scale(1.058); }
+}
+
+/* 斜光：一道柔光缓慢掠过封面，像黑胶反光。::before 原本空着，
+   ::after 是那圈 1px 内描边，不能占。 */
+.np-v2 .np-cover::before {
+  content: ''; position: absolute; inset: -45% -75%; pointer-events: none;
+  background: linear-gradient(106deg,
+    transparent 36%, rgba(255, 255, 255, .16) 46%,
+    rgba(255, 255, 255, .05) 52%, transparent 64%);
+  transform: translate3d(-46%, 0, 0);
+  animation: np-sheen 11s ease-in-out infinite;
+  animation-play-state: paused;
+}
+.np-v2.is-playing .np-cover::before { animation-play-state: running; }
+@keyframes np-sheen {
+  0%, 16%   { transform: translate3d(-46%, 0, 0); opacity: 0; }
+  30%       { opacity: 1; }
+  58%       { transform: translate3d(46%, 0, 0); opacity: 1; }
+  70%, 100% { transform: translate3d(52%, 0, 0); opacity: 0; }
+}
+
+/* 氛围光：两团取自封面主色（--np-accent 由 pickAccent 写入）的柔光，
+   对冲漂移、明暗呼吸。夜里用 screen 提亮，白天用 normal 避免发白。
+   整体强弱由父层 opacity 控制——子层的 keyframes 自带 opacity，
+   直接改子层会被动画覆盖。 */
+.np-aura { position: absolute; inset: -14%; overflow: hidden; pointer-events: none; z-index: 0; opacity: .85; transition: opacity .9s ease; }
+.np-aura::before, .np-aura::after {
+  content: ''; position: absolute; width: 58vmax; height: 58vmax; border-radius: 50%;
+  background: radial-gradient(circle at 50% 50%, var(--np-accent) 0%, transparent 60%);
+  filter: blur(48px); mix-blend-mode: screen;
+  animation-play-state: paused;
+}
+.np-v2.is-playing .np-aura::before,
+.np-v2.is-playing .np-aura::after { animation-play-state: running; }
+.np-aura::before { left: -16%; top: -20%; animation: np-aura-a 26s ease-in-out infinite alternate; }
+.np-aura::after  { right: -20%; bottom: -24%; animation: np-aura-b 34s ease-in-out infinite alternate; }
+@keyframes np-aura-a {
+  from { transform: translate3d(-4%, -2%, 0) scale(.92); opacity: .10; }
+  to   { transform: translate3d(7%, 6%, 0) scale(1.10); opacity: .22; }
+}
+@keyframes np-aura-b {
+  from { transform: translate3d(5%, 4%, 0) scale(1.08); opacity: .18; }
+  to   { transform: translate3d(-6%, -5%, 0) scale(.90); opacity: .08; }
+}
+/* 暂停时整体收一档：动效冻结，画面安静下来 */
+.np-v2.is-paused .np-aura { opacity: .32; }
+/* 白天是浅纸底，光晕只会发白，压到很弱 */
+.np-v2[data-mood="day"] .np-aura { opacity: .3; }
+.np-v2[data-mood="day"] .np-aura::before,
+.np-v2[data-mood="day"] .np-aura::after { mix-blend-mode: normal; filter: blur(54px); }
+.np-v2[data-mood="day"].is-paused .np-aura { opacity: .15; }
+
+/* 浮尘：画在 canvas 上（JS 驱动），播放时缓速上浮 */
+.np-dust { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; opacity: .55; }
+.np-v2[data-mood="day"] .np-dust { opacity: .3; }
+
+/* 当前歌词行：极慢的微浮，配一圈柔光。滚动由 npTrack 的 transform 负责，
+   这里只给单行做 transform，互不干扰。 */
+.np-v2 .np-line.is-active {
+  animation: np-line-breathe 3.4s ease-in-out infinite alternate;
+  text-shadow: 0 0 30px rgba(213, 175, 137, .22);
+}
+.np-v2.is-paused .np-line.is-active { animation-play-state: paused; }
+@keyframes np-line-breathe {
+  from { transform: translateY(0); }
+  to   { transform: translateY(-2px); }
+}
+.np-v2[data-mood="day"] .np-line.is-active { text-shadow: 0 0 30px rgba(120, 96, 66, .18); }
+
+/* 切歌转场：封面与标题轻轻浮起淡入，只在换曲那一下 */
+.np-v2.is-swapping .np-cover { animation: np-swap .52s cubic-bezier(.2, .72, .2, 1); }
+.np-v2.is-swapping .np-title,
+.np-v2.is-swapping .np-artist { animation: np-swap-text .52s cubic-bezier(.2, .72, .2, 1); }
+@keyframes np-swap {
+  from { opacity: .25; transform: scale(.972) translateY(8px); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes np-swap-text {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* 左上角的小唱片随播放慢慢转 */
+.np-v2.is-playing .np-brand svg { animation: np-disc 26s linear infinite; }
+@keyframes np-disc { to { transform: rotate(360deg); } }
+
+/* 手机：浮尘关掉，氛围光收一点，把注意力留给歌词 */
+@media (max-width: 700px) {
+  .np-dust { display: none; }
+  .np-aura::before, .np-aura::after { filter: blur(38px); }
+  .np-v2 .np-cover::before { display: none; }
+}
 @media (prefers-reduced-motion: reduce) { .np-v2 *, .np-v2 *::before, .np-v2 *::after { animation: none !important; transition-duration: 0ms !important; } }

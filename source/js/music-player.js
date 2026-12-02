@@ -1559,6 +1559,8 @@
   var npBar = null, npSpec = null, npOpen = false;
   var npAccentColor = '#d5af89', npAccentFor = '';
   var actx = null, analyser = null, freqData = null, specRaf = 0, corsDropped = false;
+  /* 动态效果：浮尘画布、切歌转场计时 */
+  var npDust = null, dustCtx = null, dustRaf = 0, dustDots = [], dustLast = 0, dustFrozen = false, npSwapping = 0;
   var npLyrics = null, npTrack = null, npLyricKey = '', npActive = -2;
   var npQueue = null, npQueueKey = '', npFocusFrom = null, npResize = null;
   var npCompact = false, npTheme = 'night', npThemeManual = false;
@@ -1598,7 +1600,7 @@
     npEl.setAttribute('aria-hidden', 'true');
     npEl.inert = true;
     npEl.innerHTML = [
-      '<div class="np-bg"></div><div class="np-veil"></div><div class="np-grain"></div>',
+      '<div class="np-bg"></div><div class="np-veil"></div><div class="np-aura" aria-hidden="true"></div><div class="np-grain"></div><canvas class="np-dust" aria-hidden="true"></canvas>',
       '<header class="np-header">',
         '<div class="np-brand">' + NP_ICONS.disc + '<span>风月酌酒</span><i></i><span class="np-brand-sub">此刻，只听音乐</span></div>',
         '<div class="np-tools">',
@@ -1642,6 +1644,8 @@
     ].join('');
     document.body.appendChild(npEl);
     npBg = npEl.querySelector('.np-bg'); npImg = npEl.querySelector('.np-cover img');
+    npDust = npEl.querySelector('.np-dust');
+    dustCtx = npDust ? npDust.getContext('2d') : null;
     npTitle = npEl.querySelector('.np-title'); npArtist = npEl.querySelector('.np-artist');
     npFill = npEl.querySelector('.np-fill'); npDot = npEl.querySelector('.np-dot');
     npCur = npEl.querySelector('.np-time--cur'); npDur = npEl.querySelector('.np-time--dur');
@@ -1798,11 +1802,12 @@
       audio.load();
     }
     /* Opening the overlay never calls play: autoplay and the shared player stay intact. */
-    npSync(); npPlay.focus({ preventScroll: true });
+    npSync(); npSyncPlayIcon(); npPlay.focus({ preventScroll: true });
     if (initSpectrum()) {
       if (actx.state === 'suspended') actx.resume().catch(function () {});
       if (!specRaf) specRaf = requestAnimationFrame(specLoop);
     }
+    dustStart();
   }
   function closeNp() {
     if (!npOpen) return;
@@ -1810,6 +1815,7 @@
     document.body.classList.remove('np-on'); npEl.classList.remove('is-on');
     npEl.setAttribute('aria-hidden', 'true');
     if (specRaf) { cancelAnimationFrame(specRaf); specRaf = 0; }
+    dustStop();
     if (npFocusFrom && npFocusFrom.isConnected) npFocusFrom.focus({ preventScroll: true });
   }
   function npSync() {
@@ -1823,6 +1829,7 @@
       if (npImg.getAttribute('src') !== pic) {
         setCover(npImg, pic); npImg.style.visibility = '';
         npBg.style.backgroundImage = 'url("' + coverUrl(pic).replace(/["\\\n\r]/g, '') + '")';
+        npSwapIn();
       }
     } else { npImg.removeAttribute('src'); npImg.style.visibility = 'hidden'; npBg.style.backgroundImage = ''; }
     var coverForHash = coverUrl(pic);
@@ -1850,7 +1857,10 @@
   }
   function npSyncPlayIcon() {
     if (!npEl) return;
-    var on = !!(audio && !audio.paused); npEl.classList.toggle('is-paused', !on);
+    var on = !!(audio && !audio.paused);
+    npEl.classList.toggle('is-paused', !on);
+    /* 动态效果全靠这两个类：is-playing 启动动画，is-paused 冻住它们 */
+    npEl.classList.toggle('is-playing', on);
     npPlay.innerHTML = on ? ICONS.pause : ICONS.play; npPlay.setAttribute('aria-label', on ? '暂停' : '播放');
     npEl.querySelector('.np-state').textContent = on ? '正在播放' : '暂停片刻';
     npEl.querySelector('.np-playing-label').textContent = on ? '正在聆听' : '空格，继续听';
@@ -1971,6 +1981,99 @@
       ctx.fillRect(i * bw + bw * 0.2, ch - bh, bw * 0.6, bh);
     }
     ctx.globalAlpha = 1;
+  }
+
+  /* ---------- 沉浸页的动态效果 ---------- */
+
+  /* 切歌转场：换封面、换曲名的那一下，轻轻浮起再落定。
+     重播同一个 class 需要先移除并强制一次回流，否则第二次不触发。 */
+  function npSwapIn() {
+    if (!npEl) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    npEl.classList.remove('is-swapping');
+    void npEl.offsetWidth;
+    npEl.classList.add('is-swapping');
+    if (npSwapping) clearTimeout(npSwapping);
+    npSwapping = setTimeout(function () {
+      if (npEl) npEl.classList.remove('is-swapping');
+      npSwapping = 0;
+    }, 560);
+  }
+
+  /* 浮尘：播放时缓缓上浮的光点。参数刻意小——它是氛围，不是主角。
+     暂停时停在原位（仍绘制，只是不推进），切歌不重排。 */
+  var DUST_COUNT = 44;
+  function dustSeed() {
+    if (!npEl) return;
+    var w = npEl.clientWidth || 1, h = npEl.clientHeight || 1;
+    dustDots = [];
+    for (var i = 0; i < DUST_COUNT; i++) {
+      dustDots.push({
+        x: Math.random() * w,
+        y: Math.random() * h,
+        r: 0.5 + Math.random() * 1.1,
+        v: 0.05 + Math.random() * 0.15,          /* px / ms */
+        phase: Math.random() * Math.PI * 2,
+        amp: 0.6 + Math.random() * 1.4,          /* 左右摆动的幅度 */
+        a: 0.16 + Math.random() * 0.38
+      });
+    }
+  }
+  function dustResize() {
+    if (!npDust || !dustCtx || !npEl) return false;
+    var w = npEl.clientWidth, h = npEl.clientHeight;
+    if (!w || !h) return false;
+    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    var cw = Math.round(w * dpr), ch = Math.round(h * dpr);
+    if (npDust.width !== cw || npDust.height !== ch) {
+      npDust.width = cw; npDust.height = ch;
+      dustCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      dustSeed();
+    }
+    return true;
+  }
+  function dustStart() {
+    if (dustRaf || !npDust || !dustCtx) return;
+    /* 手机上不画：屏幕小、电池贵，那里留给歌词 */
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (window.matchMedia('(max-width: 700px)').matches) return;
+    dustLast = 0;
+    dustFrozen = false;
+    dustRaf = requestAnimationFrame(dustLoop);
+  }
+  function dustStop() {
+    if (dustRaf) { cancelAnimationFrame(dustRaf); dustRaf = 0; }
+  }
+  function dustLoop(ts) {
+    dustRaf = requestAnimationFrame(dustLoop);
+    if (!npOpen) { dustStop(); return; }
+    var playing = !!(audio && !audio.paused);
+    /* 暂停后把最后一帧留在画布上，不再重绘：省的是一直空转的 GPU 合成 */
+    if (!playing && dustFrozen) return;
+    dustFrozen = !playing;
+    if (!dustResize()) return;
+    var w = npDust.clientWidth, h = npDust.clientHeight;
+    var dt = dustLast ? Math.min(48, ts - dustLast) : 16;
+    dustLast = ts;
+    var color = npTheme === 'day' ? '#897153' : (npAccentColor || '#d5af89');
+    dustCtx.clearRect(0, 0, w, h);
+    dustCtx.fillStyle = color;
+    for (var i = 0; i < dustDots.length; i++) {
+      var d = dustDots[i];
+      if (playing) {
+        d.y -= d.v * dt;
+        d.phase += dt * 0.0009;
+        if (d.y < -8) { d.y = h + 8; d.x = Math.random() * w; }
+      }
+      var x = d.x + Math.sin(d.phase) * d.amp * 7;
+      /* 上下边缘淡出，别在半空突然出现或消失 */
+      var edge = Math.min(1, Math.min(d.y + 10, h - d.y) / 70);
+      dustCtx.globalAlpha = d.a * Math.max(0, edge);
+      dustCtx.beginPath();
+      dustCtx.arc(x, d.y, d.r, 0, Math.PI * 2);
+      dustCtx.fill();
+    }
+    dustCtx.globalAlpha = 1;
   }
 
   /* 从封面里挑一个能当强调色的平均色 */
