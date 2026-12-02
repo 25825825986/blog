@@ -31,7 +31,10 @@ archive_dir: archives
 category_dir: categories
 code_dir: downloads/code
 i18n_dir: :lang
+# Live2D 模型全部是静态资源。不跳过的话 Hexo 会把其中的 .json 当成可渲染页面，
+# 既多一份渲染开销，又会被 hexo-generator-sitemap 当成页面收进 sitemap。
 skip_render:
+  - 'live2d/**'
 
 # 写作
 new_post_name: :title.md # 新文章的文件名
@@ -113,3 +116,18 @@ search:
   path: search.xml
   field: all
   content: true
+
+# RSS / Atom 订阅
+feed:
+  type: atom
+  path: atom.xml
+  limit: 20
+  # 全文输出：站小、文章少，订阅器里直接读完，不用再点回来
+  content: true
+
+# 站点地图（搜索引擎收录用）
+sitemap:
+  path: sitemap.xml
+  rel: false
+  tags: true
+  categories: true
