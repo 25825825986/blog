@@ -40,6 +40,24 @@
     try { ownerToken = localStorage.getItem(OWNER_KEY) || ''; } catch (e) {}
   })();
 
+  /* 访客标识：本地随机生成一个 v- 开头的 id，只用来让看板娘记得常客。
+     不关联 IP、不跨设备，清掉 localStorage 就换一个新身份。 */
+  var VISITOR_KEY = 'l2d-visitor-v1';
+  var visitorId = '';
+  (function readVisitor() {
+    try {
+      visitorId = localStorage.getItem(VISITOR_KEY) || '';
+      if (/^v-[A-Za-z0-9_-]{8,40}$/.test(visitorId)) return;
+      var arr = new Uint8Array(8);
+      if (window.crypto && window.crypto.getRandomValues) window.crypto.getRandomValues(arr);
+      else for (var i = 0; i < arr.length; i++) arr[i] = Math.floor(Math.random() * 256);
+      var hex = '';
+      for (var k = 0; k < arr.length; k++) hex += ('0' + arr[k].toString(16)).slice(-2);
+      visitorId = 'v-' + hex;
+      localStorage.setItem(VISITOR_KEY, visitorId);
+    } catch (e) { visitorId = ''; }
+  })();
+
   /* 当前上下文，每次都带给后端。她要知道你在哪个页面、在听什么。 */
   function pageContext() {
     var song = '', playing = false;
@@ -1196,7 +1214,7 @@
     fetch(CFG.api, {
       method: 'POST',
       headers: headers,
-      body: JSON.stringify({ messages: msgs, context: pageContext() })
+      body: JSON.stringify({ messages: msgs, context: pageContext(), visitor_id: visitorId || undefined })
     }).then(function (res) {
       if (!res.ok) {
         return res.text().then(function (t) {
