@@ -446,14 +446,21 @@
       '<div class="l2d-bubble" hidden>' +
       '  <div class="l2d-paper">' +
       '    <div class="l2d-card-head">' +
-      '      <span class="l2d-who">风月酌酒</span>' +
+      '      <span class="l2d-avatar" aria-hidden="true">风</span>' +
+      '      <div class="l2d-headmeta">' +
+      '        <span class="l2d-who">风月酌酒</span>' +
+      '        <span class="l2d-sub">窗边闲谈</span>' +
+      '      </div>' +
       '      <time class="l2d-clock"></time>' +
+      '      <button class="l2d-close" type="button" aria-label="收起对话框">×</button>' +
       '    </div>' +
       '    <div class="l2d-log" role="log" aria-live="polite"></div>' +
       '    <form class="l2d-form">' +
       '      <input class="l2d-input" type="text" maxlength="120" autocomplete="off" ' +
       '             enterkeyhint="send" placeholder="跟她说点什么…" aria-label="对看板娘说的话">' +
-      '      <button class="l2d-send" type="submit" aria-label="发送">→</button>' +
+      '      <button class="l2d-send" type="submit" aria-label="发送">' +
+      '        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h14M12 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
+      '      </button>' +
       '    </form>' +
       '  </div>' +
       '</div>' +
@@ -473,6 +480,7 @@
     el.form = root.querySelector('.l2d-form');
     el.input = root.querySelector('.l2d-input');
     el.send = root.querySelector('.l2d-send');
+    el.close = root.querySelector('.l2d-close');
     el.trigger = root.querySelector('.l2d-trigger');
 
     el.hit.addEventListener('click', onPoke);
@@ -504,6 +512,9 @@
       var q = el.input.value;
       el.input.value = '';
       ask(q);
+    });
+    el.close.addEventListener('click', function () {
+      closeBubble();
     });
     el.trigger.addEventListener('click', function () {
       el.trigger.hidden = true;
@@ -775,14 +786,14 @@
      没反应」。所以拖动范围里得把气泡那块的量预留出来。
 
      横向：气泡 right 对齐容器中心，左边缘落在容器左边界外
-           (240 − 宽/2) 的地方，宽 258 时是 111px。
-     纵向：气泡最高约 200px（文字区 max-height 168 + padding + 输入框）。 */
+           (bw − 容器宽/2) 的地方。
+     纵向：气泡最高约 280px（抬头 + 消息区 + 输入框）。 */
   function bubbleRoom() {
     var w = el.root.offsetWidth;
-    var bw = Math.min(320, window.innerWidth - 40);   /* 跟 CSS 的 width 一致 */
+    var bw = Math.min(340, window.innerWidth - 32);   /* 跟 CSS 的 width 一致 */
     return {
       x: Math.max(0, bw - w * 0.5),
-      y: 200
+      y: 280
     };
   }
 
