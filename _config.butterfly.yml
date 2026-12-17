@@ -30,6 +30,7 @@ menu:
     编程: /program || fas fa-code
     生活: /life/ || fas fa-leaf
   友链: /link/ || fas fa-link
+  手记: /notes/ || fas fa-book-open
   关于: /about/ || fas fa-heart
     
 
@@ -1259,7 +1260,7 @@ inject:
   # 侧边栏时间卡片（读本地时间，每秒刷新；农历/节气按天刷新）
   - <script defer src="/js/clock-card.js?v=20261110b"></script>
   # 看板娘（自己判断何时加载，这里只是把它挂上去）
-  - <script defer src="/js/live2d.js?v=20261113x"></script>
+  - <script defer src="/js/live2d.js?v=20261217a"></script>
 
 # CDN 设置
 # 除非你知道它们的工作原理，否则不要修改以下设置
