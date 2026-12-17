@@ -361,13 +361,150 @@
         ParamBrowLY: 0.45 * open,
         ParamBrowRY: 0.45 * open
       };
+    } },
+
+    /* 伸懒腰：仰头闭眼、眉毛抬起，末尾轻轻一抖 */
+    stretch: { dur: 3.2, fn: function (u) {
+      var h = hold(u, 0.18, 0.78);
+      var shiver = Math.sin(14 * Math.PI * u) * hold(u, 0.72, 0.92) * 0.9;
+      return {
+        ParamAngleY: -13 * h,
+        ParamAngleZ: 3.5 * h + shiver,
+        ParamEyeLOpen: 1 - 0.96 * h,
+        ParamEyeROpen: 1 - 0.96 * h,
+        ParamMouthForm: 0.35 * h,
+        ParamBrowLY: 0.5 * h,
+        ParamBrowRY: 0.5 * h
+      };
+    } },
+
+    /* 东张西望：头先往左，停一下，再往右，眼神比头快半拍 */
+    lookAround: { dur: 3.8, fn: function (u) {
+      var left = hold(u, 0.10, 0.42);
+      var right = hold(u, 0.50, 0.86);
+      var look = right - left;
+      var eyeLead = hold(u, 0.04, 0.34) - hold(u, 0.44, 0.80);
+      return {
+        ParamAngleX: 15 * look,
+        ParamAngleZ: 2.2 * look,
+        ParamEyeBallX: -0.55 * look + 0.12 * eyeLead,
+        ParamBrowLY: 0.18 * Math.abs(look),
+        ParamBrowRY: 0.18 * Math.abs(look)
+      };
+    } },
+
+    /* 哼歌：跟着拍子轻轻点头，眼睛弯起来，嘴微张 */
+    hum: { dur: 3.6, fn: function (u) {
+      var env = Math.sin(Math.PI * u);
+      var beat = Math.sin(2 * Math.PI * 3.2 * u);
+      return {
+        ParamAngleY: 3.2 * beat * env,
+        ParamAngleZ: 2.6 * Math.sin(2 * Math.PI * 1.6 * u) * env,
+        ParamEyeSmile: 0.55 * env,
+        ParamMouthForm: 0.5 * env,
+        ParamMouthOpenY: (0.16 + 0.1 * Math.abs(beat)) * env
+      };
+    } },
+
+    /* 偷看：低着头，眼睛从下往上看你，一边眉毛挑起来 */
+    peek: { dur: 2.8, fn: function (u) {
+      var h = hold(u, 0.16, 0.82);
+      return {
+        ParamAngleY: 9 * h,
+        ParamAngleX: 7 * h,
+        ParamAngleZ: -4 * h,
+        ParamEyeBallY: 0.45 * h,
+        ParamEyeBallX: -0.35 * h,
+        ParamBrowLY: 0.42 * h,
+        ParamMouthForm: -0.15 * h
+      };
+    } },
+
+    /* 慢慢摇：放松地左右晃，眼睛带着笑 */
+    sway: { dur: 3.4, fn: function (u) {
+      var env = Math.sin(Math.PI * u);
+      var w = Math.sin(2 * Math.PI * 1.2 * u);
+      return {
+        ParamAngleZ: 6.5 * w * env,
+        ParamAngleX: 3 * w * env,
+        ParamEyeSmile: 0.35 * env,
+        ParamMouthForm: 0.3 * env,
+        ParamEyeBallY: 0.12 * env
+      };
+    } },
+
+    /* 笑眯眼：《》眼 + 嘴角上扬，头轻轻一歪 */
+    squint: { dur: 1.6, fn: function (u) {
+      var b = Math.sin(Math.PI * u);
+      var e = Math.min(1, b * 1.5);
+      return {
+        PARAM_EXP5: -0.9 * e,
+        ParamEyeSmile: 0.7 * e,
+        ParamAngleY: -3 * b,
+        ParamAngleZ: 5 * b,
+        ParamMouthForm: 0.65 * b
+      };
+    } },
+
+    /* 瞪大眼：O_O 眼 + 挑眉 + 微微抬头 */
+    wide: { dur: 1.3, fn: function (u) {
+      var b = Math.sin(Math.PI * Math.pow(u, 0.75));
+      return {
+        PARAM_EXP5: 0.9 * b,
+        ParamBrowLY: 0.75 * b,
+        ParamBrowRY: 0.75 * b,
+        ParamAngleY: -5 * b,
+        ParamMouthOpenY: 0.22 * b
+      };
+    } },
+
+    /* 晕乎乎：X_X 眼、头左右晃，嘴角耷拉 */
+    dizzy: { dur: 2.2, fn: function (u) {
+      var env = Math.sin(Math.PI * u);
+      var w = Math.sin(2 * Math.PI * 2.6 * u);
+      return {
+        PARAM_EXP6: 0.95 * env,
+        ParamAngleZ: 9 * w * env,
+        ParamAngleX: 4 * w * env,
+        ParamMouthForm: -0.45 * env,
+        ParamBrowLY: -0.25 * env,
+        ParamBrowRY: -0.25 * env
+      };
+    } },
+
+    /* 无语脸黑：脸黑一下 + 别开头 */
+    annoyed: { dur: 2.4, fn: function (u) {
+      var h = hold(u, 0.16, 0.78);
+      return {
+        PARAM_EXP3: 0.8 * h,
+        ParamAngleX: 11 * h,
+        ParamAngleY: 4 * h,
+        ParamMouthForm: -0.55 * h,
+        ParamBrowLY: -0.3 * h,
+        ParamBrowRY: -0.3 * h
+      };
+    } },
+
+    /* 打瞌睡流口水：头一点一点，眼睛闭着，嘴角挂一点 */
+    drool: { dur: 4.2, fn: function (u) {
+      var h = hold(u, 0.12, 0.86);
+      var nod = Math.sin(2 * Math.PI * 2 * u);
+      return {
+        PARAM_EXP7: 0.85 * h,
+        ParamAngleY: 11 * h + 3 * nod * h,
+        ParamAngleZ: 4 * h,
+        ParamEyeLOpen: 1 - 0.95 * h,
+        ParamEyeROpen: 1 - 0.95 * h,
+        ParamMouthOpenY: 0.12 * h
+      };
     } }
   };
 
   /* 点她的时候随机挑一个。nod / tilt / glance 权重高一点，太爱演反而吵。 */
   var REACTIONS = [
     'nod', 'nod', 'nod', 'tilt', 'tilt', 'glance', 'glance',
-    'shake', 'sigh', 'pout', 'surprise', 'startle', 'shy', 'yawn', 'happy', 'sleepy'
+    'shake', 'sigh', 'pout', 'surprise', 'startle', 'shy', 'yawn', 'happy', 'sleepy',
+    'squint', 'wide', 'dizzy', 'annoyed'
   ];
   var lastReaction = '';
 
@@ -387,7 +524,11 @@
 
   /* 没人理她的时候，隔十几二十秒自己动一下，像 Hiyori 那几段循环待机。
      不常驻：常驻会一直压着光标跟随，鼠标一动她就僵在那里。 */
-  var QUIET = ['glance', 'glance', 'sigh', 'tilt', 'yawn', 'pout'];
+  var QUIET = [
+    'glance', 'glance', 'sigh', 'tilt', 'tilt', 'yawn', 'pout',
+    'lookAround', 'lookAround', 'hum', 'sway', 'peek', 'stretch',
+    'squint', 'drool'
+  ];
   var idleTimer = 0;
 
   function scheduleIdle() {
@@ -397,7 +538,7 @@
         react(pick(QUIET));
       }
       scheduleIdle();
-    }, 14000 + Math.random() * 14000);
+    }, 11000 + Math.random() * 13000);
   }
 
   function loadScript(src) {
