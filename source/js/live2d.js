@@ -16,6 +16,7 @@
   var CFG = {
     vendor: '/live2d/vendor/',
     model: '/live2d/models/feiyu/feiyu.model3.json',
+    preview: '/live2d/models/feiyu/preview.webp',
     api: (window.__BLOG_API_BASE__ || '') + '/api/chat',
     delay: 2600,
     turns: 8
@@ -577,22 +578,62 @@
   var scriptCache = {};
   var domGlobalBound = false;
   var modelGlobalBound = false;
+  var bootRetried = false;
 
-  function loadScript(src) {
-    if (scriptCache[src]) return scriptCache[src];
-    scriptCache[src] = new Promise(function (resolve, reject) {
+  /* 站点是静态托管的：部署换成新的那一刻，或者网络抖一下，
+     某个脚本就可能拿不到。以前一次失败就永久停在「转圈 + 触发按钮」，
+     得手动点一下才恢复。这里退避重试一次，带个查询串绕开失败缓存。 */
+  function loadScript(src, attempt) {
+    attempt = attempt || 0;
+    var key = attempt ? src + '#' + attempt : src;
+    if (scriptCache[key]) return scriptCache[key];
+
+    scriptCache[key] = new Promise(function (resolve, reject) {
       var s = document.createElement('script');
-      s.src = src;
+      s.src = attempt ? src + '?r=' + attempt : src;
       s.async = false;
-      s.onload = function () { resolve(); };
+      s.onload = function () {
+        if (attempt) scriptCache[src] = scriptCache[key];
+        resolve();
+      };
       s.onerror = function () {
-        delete scriptCache[src];
         s.remove();
+        delete scriptCache[key];
+        if (attempt < 1) {
+          setTimeout(function () {
+            loadScript(src, attempt + 1).then(resolve, reject);
+          }, 700);
+          return;
+        }
         reject(new Error('脚本加载失败 ' + src));
       };
       document.head.appendChild(s);
     });
-    return scriptCache[src];
+    return scriptCache[key];
+  }
+
+  var previewTries = 0;
+
+  /* 静态图同样会被瞬时 404 打到。失败就退避重试几次；
+     最终仍失败则清掉 src —— 让那块地方空着，也别留一个破损图标。 */
+  function loadPreview() {
+    var img = el.preview;
+    if (!img) return;
+
+    img.onerror = function () {
+      if (previewTries >= 3) {
+        img.onerror = null;
+        img.removeAttribute('src');
+        return;
+      }
+      previewTries++;
+      var wait = previewTries === 1 ? 700 : (previewTries === 2 ? 2000 : 5000);
+      setTimeout(function () {
+        img.src = CFG.preview + '?r=' + previewTries;
+      }, wait);
+    };
+
+    if (!img.getAttribute('src')) img.src = CFG.preview;
   }
 
   function debounce(fn, ms) {
@@ -1104,9 +1145,7 @@
     loadPos();
 
     /* 先让静态图出来顶着（到真正 boot 才挂 src，移动端未点开时不白下 66KB）。 */
-    if (el.preview && !el.preview.getAttribute('src')) {
-      el.preview.src = '/live2d/models/feiyu/preview.webp';
-    }
+    loadPreview();
     el.root.classList.add('is-on');
 
     loadScript(CFG.vendor + 'pixi.min.js')
@@ -1117,6 +1156,7 @@
         STATE.ready = true;
         STATE.booting = false;
         el.root.classList.add('is-ready');
+        el.root.classList.remove('is-failed');
         document.body.classList.add('l2d-on');
         el.trigger.hidden = true;
         maybeGreet();
@@ -1125,7 +1165,18 @@
       .catch(function (err) {
         STATE.booting = false;
         console.warn('[l2d]', err && err.message);
+        /* 失败后别让进度条一直转：先收掉，把触发按钮亮出来。
+           再自动重试一次，省得一次瞬时失败要等到手动点击才恢复。 */
+        el.root.classList.add('is-failed');
         el.trigger.hidden = false;
+        if (!bootRetried) {
+          bootRetried = true;
+          setTimeout(function () {
+            el.root.classList.remove('is-failed');
+            el.trigger.hidden = true;
+            boot();
+          }, 6000);
+        }
       });
   }
 

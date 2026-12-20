@@ -108,6 +108,12 @@
   display: none;
 }
 
+/* 加载失败时收掉进度条，别让它一直转；触发按钮此时会亮出来。
+   选择器要和上面的 .l2d.is-on:not(.is-ready) 同权重，靠顺序压住它。 */
+.l2d.is-on.is-failed .l2d-bar {
+  display: none;
+}
+
 /* 点击热区：只盖住人物躯干，不是整块画布。
    未 boot 前（.l2d 尚未 .is-on）保持 pointer-events: none，避免在移动端形成透明遮挡墙。 */
 .l2d-hit {
