@@ -1301,7 +1301,7 @@ body.np-on #music-dock { opacity: 0; pointer-events: none; }
 }
 .np-grain {
   position: absolute; inset: 0; pointer-events: none;
-  background-image: url("data:image/svg+xml,%22%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%' height='100%' filter='url(%23n)'/%3E%3C/svg%3E%22"), url("data:image/svg+xml,%22%3Csvg xmlns='http://www.w3.org/2000/svg' width='560' height='560'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.045' numOctaves='5' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%' height='100%' filter='url(%23n)'/%3E%3C/svg%3E%22"), url("data:image/svg+xml,%22%3Csvg xmlns='http://www.w3.org/2000/svg' width='820' height='820'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.008' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%' height='100%' filter='url(%23n)'/%3E%3C/svg%3E%22"), url("data:image/svg+xml,%22%3Csvg xmlns='http://www.w3.org/2000/svg' width='520' height='520'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.5 .02' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%' height='100%' filter='url(%23n)'/%3E%3C/svg%3E%22"), url("data:image/svg+xml,%22%3Csvg xmlns='http://www.w3.org/2000/svg' width='520' height='520'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.02 .5' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%' height='100%' filter='url(%23n)'/%3E%3C/svg%3E%22");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%' height='100%' filter='url(%23n)'/%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='560' height='560'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.045' numOctaves='5' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%' height='100%' filter='url(%23n)'/%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='820' height='820'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.008' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%' height='100%' filter='url(%23n)'/%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='520' height='520'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.5 .02' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%' height='100%' filter='url(%23n)'/%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='520' height='520'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.02 .5' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%' height='100%' filter='url(%23n)'/%3E%3C/svg%3E");
   background-size: 220px 220px, 560px 560px, 820px 820px, 520px 520px, 520px 520px;
   opacity: .15; mix-blend-mode: screen;
 }
@@ -1548,12 +1548,11 @@ body.np-on .l2d { visibility: hidden; }
   content: ''; position: absolute; width: 58vmax; height: 58vmax; border-radius: 50%;
   background: radial-gradient(circle at 50% 50%, var(--np-accent) 0%, transparent 60%);
   filter: blur(48px); mix-blend-mode: screen;
-  animation-play-state: paused;
 }
+.np-aura::before { left: -16%; top: -20%; animation: np-aura-a 26s ease-in-out infinite alternate; animation-play-state: paused; }
+.np-aura::after  { right: -20%; bottom: -24%; animation: np-aura-b 34s ease-in-out infinite alternate; animation-play-state: paused; }
 .np-v2.is-playing .np-aura::before,
 .np-v2.is-playing .np-aura::after { animation-play-state: running; }
-.np-aura::before { left: -16%; top: -20%; animation: np-aura-a 26s ease-in-out infinite alternate; }
-.np-aura::after  { right: -20%; bottom: -24%; animation: np-aura-b 34s ease-in-out infinite alternate; }
 @keyframes np-aura-a {
   from { transform: translate3d(-4%, -2%, 0) scale(.92); opacity: .10; }
   to   { transform: translate3d(7%, 6%, 0) scale(1.10); opacity: .22; }
@@ -1600,8 +1599,9 @@ body.np-on .l2d { visibility: hidden; }
   to   { opacity: 1; transform: none; }
 }
 
-/* 左上角的小唱片随播放慢慢转 */
-.np-v2.is-playing .np-brand svg { animation: np-disc 26s linear infinite; }
+/* 左上角的小唱片随播放慢慢转（暂停留在当前角度，不弹回 0°） */
+.np-v2 .np-brand svg { animation: np-disc 26s linear infinite; animation-play-state: paused; }
+.np-v2.is-playing .np-brand svg { animation-play-state: running; }
 @keyframes np-disc { to { transform: rotate(360deg); } }
 
 /* 手机：浮尘关掉，氛围光收一点，把注意力留给歌词 */

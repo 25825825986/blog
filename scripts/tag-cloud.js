@@ -23,7 +23,7 @@ const CLOUD_BLOCK = /<div class="tag-cloud-list[^"]*">([\s\S]*?)<\/div>/
 const ANCHOR = /<a href="([^"]+)"[^>]*>([^<]*)<\/a>/g
 
 hexo.extend.filter.register('after_render:html', function (str) {
-  if (!str || !str.includes('tag-cloud-list')) return str
+  if (!str || !str.includes('<div class="tag-cloud-list')) return str
 
   const block = CLOUD_BLOCK.exec(str)
   if (!block) return str

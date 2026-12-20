@@ -1,6 +1,7 @@
 ---
 title: 关于
 date: 2025-04-22 21:29:54
+updated: 2026-12-21 00:10:00
 type: "about"
 ---
 
@@ -17,4 +18,4 @@ type: "about"
 
 ## 这个站
 
-Hexo + Butterfly，nginx 直接托管静态文件。没有评论，没有统计，没有登录。
+Hexo + Butterfly，静态文件托管在 GitHub Pages。没有评论，没有统计，没有登录。

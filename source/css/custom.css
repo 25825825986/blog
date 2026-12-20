@@ -737,7 +737,8 @@ button:focus-visible,
 div#post,
 div#page,
 div#archive,
-div#tag {
+div#tag,
+div#category {
   background: var(--trans-light);
   -webkit-backdrop-filter: var(--backdrop-filter);
   backdrop-filter: var(--backdrop-filter);
@@ -1135,6 +1136,7 @@ div#tag {
 [data-theme="dark"] div#archive,
 [data-theme="dark"] div#page,
 [data-theme="dark"] div#tag,
+[data-theme="dark"] div#category,
 [data-theme="dark"] #pagination .pagination > *,
 [data-theme="dark"] #rightside > div > button,
 [data-theme="dark"] #rightside > a {
@@ -1183,6 +1185,7 @@ div#tag {
 }
 [data-theme="dark"] #article-container code:not([class*="language-"]) {
   background: rgba(var(--theme-color-rgb), 0.18);
+  color: var(--theme-accent);
 }
 
 /* 阅读模式 */
@@ -1223,6 +1226,7 @@ div#tag {
   div#page,
   div#archive,
   div#tag,
+  div#category,
   #pagination .pagination > * {
     background: rgba(255, 255, 255, 0.95);
   }
@@ -1232,6 +1236,7 @@ div#tag {
   [data-theme="dark"] div#page,
   [data-theme="dark"] div#archive,
   [data-theme="dark"] div#tag,
+  [data-theme="dark"] div#category,
   [data-theme="dark"] #pagination .pagination > * {
     background: rgba(20, 22, 26, 0.96);
   }
@@ -1318,15 +1323,17 @@ div#tag {
   mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 25 20'%3E%3Cpath fill-rule='evenodd' d='M2 0h21a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2ZM0 2.1 12.5 10.3 25 2.1V3.7L12.5 11.9 0 3.7Z'/%3E%3C/svg%3E");
 }
 
-[data-theme="dark"] #aside-content .card-info-social-icons .social-icon i.icon-github {
+[data-theme="dark"] #aside-content .card-info-social-icons .social-icon i.icon-github,
+[data-theme="dark"] #site_social_icons .social-icon i.icon-github {
   background-color: rgba(255, 255, 255, 0.86);
 }
 
 /* 导航栏白字在树林顶上大部分够读，只有「分类」那一项正好压在白云上，
-   白字对白云几乎没对比。加一层深色阴影，云上树下都能撑住。 */
-[data-theme="light"] #nav .menus_items .menus_item > a.site-page,
-[data-theme="light"] #nav .menus_items .menus_item > span.site-page,
-[data-theme="light"] #nav #blog-info .site-name,
-[data-theme="light"] #nav #search-button {
+   白字对白云几乎没对比。加一层深色阴影，云上树下都能撑住；
+   限定在未吸顶的透明头图态，避免滚动后白底深字导航被重阴影糊住。 */
+[data-theme="light"] #page-header:not(.nav-fixed):not(.not-top-img) #nav .menus_items .menus_item > a.site-page,
+[data-theme="light"] #page-header:not(.nav-fixed):not(.not-top-img) #nav .menus_items .menus_item > span.site-page,
+[data-theme="light"] #page-header:not(.nav-fixed):not(.not-top-img) #nav #blog-info .site-name,
+[data-theme="light"] #page-header:not(.nav-fixed):not(.not-top-img) #nav #search-button {
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.5), 0 0 2px rgba(0, 0, 0, 0.35);
 }

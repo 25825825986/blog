@@ -20,6 +20,14 @@
   height: 100%;
   pointer-events: none;
   z-index: -1;
+  /* 主题给所有 canvas 挂了 4s 的 to_show 淡入，关掉以避免切换主题时闪烁 */
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #universe {
+    display: none;
+  }
 }
 
 /* ── 2. 白天日光动效画布（原 daylight.css）───────────────────────────────── */

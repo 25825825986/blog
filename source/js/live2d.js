@@ -79,25 +79,58 @@
     args = args || {};
 
     if (name === 'set_theme') {
-      var light = args.mode === 'light';
-      document.documentElement.setAttribute('data-theme', light ? 'light' : 'dark');
-      document.documentElement.classList.toggle('dark', !light);
-      document.body.classList.toggle('dark', !light);
-      try { localStorage.setItem('theme', light ? 'light' : 'dark'); } catch (e) {}
+      var mode = args.mode === 'light' ? 'light' : 'dark';
+      var isDark = mode === 'dark';
+      var current = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+      var darkBtn = document.getElementById('darkmode');
+      /* 走 Butterfly 原生切换与 saveToLocal（JSON + expiry），
+         避免直接写裸字符串被 Butterfly 下次启动时 JSON.parse 失败删掉，
+         也不额外挂 .dark 类导致后续手动切浅色时残留。 */
+      if (darkBtn && current !== mode) {
+        darkBtn.click();
+      } else {
+        if (window.btf && window.btf.activateDarkMode && window.btf.activateLightMode) {
+          isDark ? window.btf.activateDarkMode() : window.btf.activateLightMode();
+        } else {
+          document.documentElement.setAttribute('data-theme', mode);
+        }
+        if (window.btf && window.btf.saveToLocal) {
+          window.btf.saveToLocal.set('theme', mode, 2);
+        } else {
+          try {
+            localStorage.setItem('theme', JSON.stringify({ value: mode, expiry: Date.now() + 2 * 86400000 }));
+          } catch (e) {}
+        }
+      }
       return true;
     }
 
     if (name === 'control_music') {
       var mp = window.__mp;
       if (!mp || !mp.audio) return false;
-      if (args.action === 'play') mp.audio.play().catch(function () {});
-      else if (args.action === 'pause') mp.audio.pause();
-      else if (args.action === 'next' && mp.control) mp.control('next');
-      return true;
+      if (args.action === 'play') {
+        if (mp.control) return !!mp.control('play');
+        if (!mp.audio.src) return false;
+        mp.audio.play().catch(function () {});
+        return true;
+      }
+      if (args.action === 'pause') {
+        if (mp.control) return !!mp.control('pause');
+        mp.audio.pause();
+        return true;
+      }
+      if (args.action === 'next' && mp.control) return !!mp.control('next');
+      if (args.action === 'prev' && mp.control) return !!mp.control('prev');
+      return false;
     }
 
     if (name === 'toggle_lyric') {
-      document.body.classList.toggle('lyric-on', args.show !== false);
+      var show = args.show !== false;
+      if (window.__mp && window.__mp.control) {
+        window.__mp.control('lyric', show);
+      } else {
+        document.body.classList.toggle('lyric-on', show);
+      }
       return true;
     }
 
@@ -144,7 +177,7 @@
   var GREETINGS = [
     '来了，随便看',
     '想聊什么？站里的事我大概都知道',
-    '六篇，写的都是踩过的坑',
+    '七篇，写的都是踩过的坑',
     '有问题问我，答不上来我会说不知道',
     '慢点看，不着急',
     '这站空过十个月，最近才有点人气'
@@ -541,15 +574,25 @@
     }, 11000 + Math.random() * 13000);
   }
 
+  var scriptCache = {};
+  var domGlobalBound = false;
+  var modelGlobalBound = false;
+
   function loadScript(src) {
-    return new Promise(function (resolve, reject) {
+    if (scriptCache[src]) return scriptCache[src];
+    scriptCache[src] = new Promise(function (resolve, reject) {
       var s = document.createElement('script');
       s.src = src;
       s.async = false;
       s.onload = function () { resolve(); };
-      s.onerror = function () { reject(new Error('脚本加载失败 ' + src)); };
+      s.onerror = function () {
+        delete scriptCache[src];
+        s.remove();
+        reject(new Error('脚本加载失败 ' + src));
+      };
       document.head.appendChild(s);
     });
+    return scriptCache[src];
   }
 
   function debounce(fn, ms) {
@@ -579,7 +622,7 @@
     root.id = 'l2d';
     root.innerHTML =
       '<div class="l2d-canvas">' +
-      '  <img class="l2d-preview" src="/live2d/models/feiyu/preview.webp" alt="" decoding="async">' +
+      '  <img class="l2d-preview" alt="" decoding="async">' +
       '</div>' +
       '<div class="l2d-bar" aria-hidden="true"><i></i></div>' +
       '<div class="l2d-head" role="button" aria-label="摸摸头"></div>' +
@@ -662,15 +705,18 @@
       boot();
     });
 
-    document.addEventListener('click', function (e) {
-      if (!STATE.open) return;
-      if (el.root.contains(e.target)) return;
-      closeBubble();
-    });
+    if (!domGlobalBound) {
+      domGlobalBound = true;
+      document.addEventListener('click', function (e) {
+        if (!STATE.open || !el.root) return;
+        if (el.root.contains(e.target)) return;
+        closeBubble();
+      });
 
-    document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape' && STATE.open) closeBubble();
-    });
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && STATE.open) closeBubble();
+      });
+    }
   }
 
   function openBubble() {
@@ -1057,8 +1103,10 @@
     if (!el.root) buildDom();
     loadPos();
 
-    /* 先让静态图出来顶着。9.4 MB 的 moc3 在慢网下要二十几秒，
-       空着右下角会让人以为坏了。 */
+    /* 先让静态图出来顶着（到真正 boot 才挂 src，移动端未点开时不白下 66KB）。 */
+    if (el.preview && !el.preview.getAttribute('src')) {
+      el.preview.src = '/live2d/models/feiyu/preview.webp';
+    }
     el.root.classList.add('is-on');
 
     loadScript(CFG.vendor + 'pixi.min.js')
@@ -1082,6 +1130,11 @@
   }
 
   function initModel() {
+    if (app) {
+      try { app.destroy(true); } catch (e) {}
+      app = null;
+      model = null;
+    }
     var w = el.canvas.clientWidth || 280;
     var h = el.canvas.clientHeight || 400;
     var dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -1200,11 +1253,14 @@
           });
         }
 
-        bindFocus();
-        document.addEventListener('visibilitychange', onVisibility);
-        window.addEventListener('resize', debounce(function () {
-          resize();
-        }, 220));
+        if (!modelGlobalBound) {
+          modelGlobalBound = true;
+          bindFocus();
+          document.addEventListener('visibilitychange', onVisibility);
+          window.addEventListener('resize', debounce(function () {
+            resize();
+          }, 220));
+        }
       });
   }
 
@@ -1333,7 +1389,8 @@
 
   function setBusy(b) {
     STATE.busy = b;
-    STATE.speaking = b;
+    /* 思考等待首字期间不动嘴，收到流式正文后再开启 speaking；结束时统一收口。 */
+    if (!b) STATE.speaking = false;
     el.send.disabled = b;
   }
 
@@ -1424,60 +1481,68 @@
     var evt = '';          /* 当前 SSE 事件名，遇到空行重置 */
     var acted = 0;         /* 这轮执行了几个工具 */
 
+    function processLine(line) {
+      if (!line) { evt = ''; return; }
+      if (line.charAt(0) === ':') return;
+
+      /* 事件名。后端推工具调用时是 event: act + data: {...} */
+      if (line.indexOf('event:') === 0) {
+        evt = line.slice(6).trim();
+        return;
+      }
+
+      if (line.indexOf('data:') !== 0) return;
+
+      var payload = line.slice(5).trim();
+      if (!payload || payload === '[DONE]') return;
+
+      if (evt === 'act') {
+        try {
+          var o = JSON.parse(payload);
+          if (o && o.name && runTool(o.name, o.args)) {
+            acted++;
+            noteAct(o.name, o.args);
+          }
+        } catch (e) {}
+        return;
+      }
+
+      /* 服务端自己检索的痕迹。前端不执行任何东西，只记一笔 */
+      if (evt === 'note') {
+        try {
+          var n = JSON.parse(payload);
+          if (n && n.t) noteAct('__note', { text: String(n.t) });
+        } catch (e) {}
+        return;
+      }
+
+      try {
+        var j = JSON.parse(payload);
+        var d = j.choices && j.choices[0] && j.choices[0].delta;
+        var t = d && d.content;
+        if (t) {
+          STATE.speaking = true;
+          full += t;
+          if (el.live) renderRich(el.live, stripAct(full));
+          scrollLog();
+        }
+      } catch (e) {}
+    }
+
     function pump() {
       return reader.read().then(function (r) {
-        if (r.done) return { text: full, acts: acted };
+        if (r.done) {
+          buf += decoder.decode();
+          if (buf) processLine(buf.replace(/\r$/, ''));
+          return { text: full, acts: acted };
+        }
         buf += decoder.decode(r.value, { stream: true });
 
         var idx;
         while ((idx = buf.indexOf('\n')) >= 0) {
           var line = buf.slice(0, idx).replace(/\r$/, '');
           buf = buf.slice(idx + 1);
-
-          if (!line) { evt = ''; continue; }
-          if (line.charAt(0) === ':') continue;
-
-          /* 事件名。后端推工具调用时是 event: act + data: {...} */
-          if (line.indexOf('event:') === 0) {
-            evt = line.slice(6).trim();
-            continue;
-          }
-
-          if (line.indexOf('data:') !== 0) continue;
-
-          var payload = line.slice(5).trim();
-          if (!payload || payload === '[DONE]') continue;
-
-          if (evt === 'act') {
-            try {
-              var o = JSON.parse(payload);
-              if (o && o.name && runTool(o.name, o.args)) {
-                acted++;
-                noteAct(o.name, o.args);
-              }
-            } catch (e) {}
-            continue;
-          }
-
-          /* 服务端自己检索的痕迹。前端不执行任何东西，只记一笔 */
-          if (evt === 'note') {
-            try {
-              var n = JSON.parse(payload);
-              if (n && n.t) noteAct('__note', { text: String(n.t) });
-            } catch (e) {}
-            continue;
-          }
-
-          try {
-            var j = JSON.parse(payload);
-            var d = j.choices && j.choices[0] && j.choices[0].delta;
-            var t = d && d.content;
-            if (t) {
-              full += t;
-              if (el.live) renderRich(el.live, stripAct(full));
-              scrollLog();
-            }
-          } catch (e) {}
+          processLine(line);
         }
         return pump();
       });
@@ -1508,12 +1573,8 @@
   else window.addEventListener('load', schedule);
 
   document.addEventListener('pjax:complete', function () {
-    if (STATE.ready && !document.getElementById('l2d')) {
-      STATE.ready = false;
-      STATE.booting = false;
-      window.__l2dBooted = false;
-      buildDom();
-      boot();
+    if (el.root && !el.root.isConnected) {
+      document.body.appendChild(el.root);
     }
   });
 })();

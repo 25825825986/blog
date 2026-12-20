@@ -59,8 +59,10 @@
     var mode = desiredMode(new Date())
 
     scheduledMode = mode
-    clearManualMode()
     switchMode(mode)
+    /* 必须在 switchMode 之后清理：点击 #darkmode 会由 Butterfly 写入
+       btf.saveToLocal.set('theme', mode, 2)，若先清再点会把自动切换锁成 2 天手动覆盖。 */
+    clearManualMode()
   }
 
   function scheduleNextBoundary () {

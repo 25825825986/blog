@@ -6,6 +6,9 @@ name: Deploy to Server (legacy)
 on:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   build-and-deploy:
     runs-on: ubuntu-latest

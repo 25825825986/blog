@@ -4,23 +4,23 @@
 
 # 网站
 title: 风月酌酒
-subtitle: 'Welcome!'
+subtitle: ''
 description: '时光流逝，繁华过眼，唯有成长伴随一生'
 keywords:
 author: 风月酌酒
 language: zh-CN
-timezone: ''
+timezone: 'Asia/Shanghai'
 
 # URL
 ## 在此设置您的网站 URL。例如，如果您使用 GitHub Page，请将 URL 设置为 'https://username.github.io/project'
 url: https://25825825986.github.io
 permalink: post/:abbrlink.html # post为自定义前缀
 abbrlink:
-alg: crc32   #算法： crc16(default) and crc32
-rep: hex     #进制： dec(default) and hex
+  alg: crc16   #算法： crc16(default) and crc32
+  rep: dec     #进制： dec(default) and hex
 permalink_defaults:
 pretty_urls:
-  trailing_index: true # 设置为 false 以从永久链接中移除末尾的 'index.html'
+  trailing_index: false # 设置为 false 以从永久链接中移除末尾的 'index.html'
   trailing_html: true # 设置为 false 以从永久链接中移除末尾的 '.html'
 
 # 目录
@@ -31,10 +31,12 @@ archive_dir: archives
 category_dir: categories
 code_dir: downloads/code
 i18n_dir: :lang
-# Live2D 模型全部是静态资源。不跳过的话 Hexo 会把其中的 .json 当成可渲染页面，
-# 既多一份渲染开销，又会被 hexo-generator-sitemap 当成页面收进 sitemap。
+# 静态资源全部跳过渲染，既减少渲染开销，又避免被 sitemap / search 插件当作页面收录。
 skip_render:
   - 'live2d/**'
+  - 'css/**'
+  - 'js/**'
+  - 'libs/**'
 
 # 写作
 new_post_name: :title.md # 新文章的文件名
@@ -114,7 +116,7 @@ theme: butterfly
 # 本地搜索
 search:
   path: search.xml
-  field: all
+  field: post
   content: true
 
 # RSS / Atom 订阅

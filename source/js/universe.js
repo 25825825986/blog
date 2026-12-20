@@ -1,2 +1,181 @@
-function dark() {window.requestAnimationFrame=window.requestAnimationFrame||window.mozRequestAnimationFrame||window.webkitRequestAnimationFrame||window.msRequestAnimationFrame;var n,e,i,h,t=.05,s=document.getElementById("universe"),o=!0,a="180,184,240",r="226,225,142",d="226,225,224",c=[];function f(){n=window.innerWidth,e=window.innerHeight,i=.216*n,s.setAttribute("width",n),s.setAttribute("height",e)}function u(){h.clearRect(0,0,n,e);for(var t=c.length,i=0;i<t;i++){var s=c[i];s.move(),s.fadeIn(),s.fadeOut(),s.draw()}}function y(){this.reset=function(){this.giant=m(3),this.comet=!this.giant&&!o&&m(10),this.x=l(0,n-10),this.y=l(0,e),this.r=l(1.1,2.6),this.dx=l(t,6*t)+(this.comet+1-1)*t*l(50,120)+2*t,this.dy=-l(t,6*t)-(this.comet+1-1)*t*l(50,120),this.fadingOut=null,this.fadingIn=!0,this.opacity=0,this.opacityTresh=l(.2,1-.4*(this.comet+1-1)),this.do=l(5e-4,.002)+.001*(this.comet+1-1)},this.fadeIn=function(){this.fadingIn&&(this.fadingIn=!(this.opacity>this.opacityTresh),this.opacity+=this.do)},this.fadeOut=function(){this.fadingOut&&(this.fadingOut=!(this.opacity<0),this.opacity-=this.do/2,(this.x>n||this.y<0)&&(this.fadingOut=!1,this.reset()))},this.draw=function(){if(h.beginPath(),this.giant)h.fillStyle="rgba("+a+","+this.opacity+")",h.arc(this.x,this.y,2,0,2*Math.PI,!1);else if(this.comet){h.fillStyle="rgba("+d+","+this.opacity+")",h.arc(this.x,this.y,1.5,0,2*Math.PI,!1);for(var t=0;t<30;t++)h.fillStyle="rgba("+d+","+(this.opacity-this.opacity/20*t)+")",h.rect(this.x-this.dx/4*t,this.y-this.dy/4*t-2,2,2),h.fill()}else h.fillStyle="rgba("+r+","+this.opacity+")",h.rect(this.x,this.y,this.r,this.r);h.closePath(),h.fill()},this.move=function(){this.x+=this.dx,this.y+=this.dy,!1===this.fadingOut&&this.reset(),(this.x>n-n/4||this.y<0)&&(this.fadingOut=!0)},setTimeout(function(){o=!1},50)}function m(t){return Math.floor(1e3*Math.random())+1<10*t}function l(t,i){return Math.random()*(i-t)+t}f(),window.addEventListener("resize",f,!1),function(){h=s.getContext("2d");for(var t=0;t<i;t++)c[t]=new y,c[t].reset();u()}(),function t(){document.getElementsByTagName('html')[0].getAttribute('data-theme')=='dark'&&u(),window.requestAnimationFrame(t)}();(function animateLoop(){if(document.documentElement.getAttribute("data-theme") === "dark"){u();} else {h.clearRect(0, 0, n, e);}window.requestAnimationFrame(animateLoop);})()};
-dark()
+/*!
+ * 夜间主题 · 星空与流星背景
+ *
+ * 仅在 data-theme="dark" 且页面可见时运行单一 rAF 循环；
+ * 切回浅色主题、页面切后台或系统开启 prefers-reduced-motion 时立即停帧并清画布。
+ */
+;(function () {
+  'use strict'
+
+  var canvas = document.getElementById('universe')
+  if (!canvas) return
+
+  var ctx = canvas.getContext('2d')
+  if (!ctx) return
+
+  var reduceMotion =
+    window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  if (reduceMotion) return
+
+  var SPEED = 0.05
+  var COLOR_GIANT = '180,184,240'
+  var COLOR_STAR = '226,225,142'
+  var COLOR_COMET = '226,225,224'
+
+  var W = 0
+  var H = 0
+  var starCount = 0
+  var stars = []
+  var firstPass = true
+  var running = false
+  var rafId = 0
+  var resizeTimer = null
+
+  function chance (pct) {
+    return Math.floor(Math.random() * 1000) + 1 < pct * 10
+  }
+
+  function rand (min, max) {
+    return Math.random() * (max - min) + min
+  }
+
+  function Star () {
+    this.reset()
+  }
+
+  Star.prototype.reset = function () {
+    this.giant = chance(3)
+    this.comet = !this.giant && !firstPass && chance(10)
+    this.x = rand(0, Math.max(10, W - 10))
+    this.y = rand(0, H)
+    this.r = rand(1.1, 2.6)
+    var cometFlag = this.comet ? 1 : 0
+    this.dx = rand(SPEED, 6 * SPEED) + cometFlag * SPEED * rand(50, 120) + 2 * SPEED
+    this.dy = -rand(SPEED, 6 * SPEED) - cometFlag * SPEED * rand(50, 120)
+    this.fadingOut = null
+    this.fadingIn = true
+    this.opacity = 0
+    this.opacityThresh = rand(0.2, 1 - 0.4 * cometFlag)
+    this.do = rand(0.0005, 0.002) + 0.001 * cometFlag
+  }
+
+  Star.prototype.fadeIn = function () {
+    if (this.fadingIn) {
+      this.fadingIn = !(this.opacity > this.opacityThresh)
+      this.opacity += this.do
+    }
+  }
+
+  Star.prototype.fadeOut = function () {
+    if (this.fadingOut) {
+      this.fadingOut = !(this.opacity < 0)
+      this.opacity -= this.do / 2
+      if (this.x > W || this.y < 0) {
+        this.fadingOut = false
+        this.reset()
+      }
+    }
+  }
+
+  Star.prototype.move = function () {
+    this.x += this.dx
+    this.y += this.dy
+    if (this.fadingOut === false) this.reset()
+    if (this.x > W - W / 4 || this.y < 0) this.fadingOut = true
+  }
+
+  Star.prototype.draw = function () {
+    if (this.opacity <= 0) return
+
+    if (this.giant) {
+      ctx.beginPath()
+      ctx.fillStyle = 'rgba(' + COLOR_GIANT + ',' + this.opacity + ')'
+      ctx.arc(this.x, this.y, 2, 0, Math.PI * 2, false)
+      ctx.fill()
+    } else if (this.comet) {
+      ctx.beginPath()
+      ctx.fillStyle = 'rgba(' + COLOR_COMET + ',' + this.opacity + ')'
+      ctx.arc(this.x, this.y, 1.5, 0, Math.PI * 2, false)
+      ctx.fill()
+      /* 用 fillRect 逐段绘制尾迹，避免 rect()+fill() 累积路径重复重绘 */
+      for (var t = 0; t < 20; t++) {
+        var alpha = this.opacity * (1 - t / 20)
+        if (alpha <= 0) break
+        ctx.fillStyle = 'rgba(' + COLOR_COMET + ',' + alpha + ')'
+        ctx.fillRect(this.x - (this.dx / 4) * t, this.y - (this.dy / 4) * t - 2, 2, 2)
+      }
+    } else {
+      ctx.fillStyle = 'rgba(' + COLOR_STAR + ',' + this.opacity + ')'
+      ctx.fillRect(this.x, this.y, this.r, this.r)
+    }
+  }
+
+  function resize () {
+    W = window.innerWidth
+    H = window.innerHeight
+    starCount = Math.round(W * 0.216)
+    canvas.width = W
+    canvas.height = H
+
+    while (stars.length < starCount) stars.push(new Star())
+    if (stars.length > starCount) stars.length = starCount
+  }
+
+  function drawFrame () {
+    ctx.clearRect(0, 0, W, H)
+    for (var i = 0; i < stars.length; i++) {
+      var s = stars[i]
+      s.move()
+      s.fadeIn()
+      s.fadeOut()
+      s.draw()
+    }
+  }
+
+  function isDark () {
+    return document.documentElement.getAttribute('data-theme') === 'dark'
+  }
+
+  function tick () {
+    if (!running) return
+    drawFrame()
+    rafId = window.requestAnimationFrame(tick)
+  }
+
+  function start () {
+    if (running || document.hidden || !isDark()) return
+    running = true
+    rafId = window.requestAnimationFrame(tick)
+  }
+
+  function stop (clear) {
+    running = false
+    if (rafId) {
+      window.cancelAnimationFrame(rafId)
+      rafId = 0
+    }
+    if (clear) ctx.clearRect(0, 0, W, H)
+  }
+
+  function sync () {
+    if (isDark() && !document.hidden) start()
+    else stop(!isDark())
+  }
+
+  resize()
+  setTimeout(function () { firstPass = false }, 50)
+
+  new MutationObserver(sync).observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ['data-theme']
+  })
+
+  document.addEventListener('visibilitychange', sync)
+
+  window.addEventListener('resize', function () {
+    clearTimeout(resizeTimer)
+    resizeTimer = setTimeout(resize, 180)
+  })
+
+  sync()
+})()

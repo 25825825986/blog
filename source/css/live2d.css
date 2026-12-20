@@ -26,18 +26,19 @@
   height: var(--l2d-h);
   z-index: 90;
   pointer-events: none;
+}
+
+/* 模型画布：只对画布做淡入，不把 opacity: 0 挂在 .l2d 上，
+   避免移动端未 boot 前把子元素 .l2d-trigger 一并藏成完全透明。 */
+.l2d-canvas {
+  position: absolute;
+  inset: 0;
   opacity: 0;
   transition: opacity 0.7s ease;
 }
 
-.l2d.is-on {
+.l2d.is-on .l2d-canvas {
   opacity: 1;
-}
-
-/* 模型画布 */
-.l2d-canvas {
-  position: absolute;
-  inset: 0;
 }
 
 .l2d-canvas canvas {
@@ -52,7 +53,7 @@
   opacity: 1;
 }
 
-/* 模型到位前先摆一张静态图。moc3 有 15.7 MB，慢网下要下二十几秒，
+/* 模型到位前先摆一张静态图。慢网下模型加载需要几秒，
    右下角不能空着。这张图是拿同一个模型、同一套排版渲染出来的，切换时不会跳。 */
 .l2d-preview {
   position: absolute;
@@ -68,8 +69,9 @@
   opacity: 0;
 }
 
-/* 加载条：拿不到真实进度，就让它来回走，表示“在动” */
+/* 加载条：仅在 boot 后且模型未就绪时显示，移动端未点开前不空转 */
 .l2d-bar {
+  display: none;
   position: absolute;
   left: 50%;
   bottom: 14px;
@@ -80,6 +82,10 @@
   background: rgba(255, 255, 255, 0.42);
   box-shadow: 0 0 0 1px rgba(24, 34, 54, 0.14), 0 1px 4px rgba(24, 34, 54, 0.18);
   overflow: hidden;
+}
+
+.l2d.is-on:not(.is-ready) .l2d-bar {
+  display: block;
 }
 
 .l2d-bar i {
@@ -103,7 +109,7 @@
 }
 
 /* 点击热区：只盖住人物躯干，不是整块画布。
-   盖满会挡住页面右下角的内容，盖太小又不好点。 */
+   未 boot 前（.l2d 尚未 .is-on）保持 pointer-events: none，避免在移动端形成透明遮挡墙。 */
 .l2d-hit {
   position: absolute;
   left: 50%;
@@ -111,7 +117,7 @@
   width: 150px;
   height: calc(100% - 96px);
   transform: translateX(-50%);
-  pointer-events: auto;
+  pointer-events: none;
   /* 触摸时不要把拖动手势交给页面滚动 */
   touch-action: none;
   cursor: grab;
@@ -128,12 +134,17 @@
   width: 104px;
   height: 96px;
   transform: translateX(-50%);
-  pointer-events: auto;
+  pointer-events: none;
   /* 触摸时不要把拖动手势交给页面滚动 */
   touch-action: none;
   cursor: grab;
   border-radius: 52px 52px 34px 34px;
   -webkit-tap-highlight-color: transparent;
+}
+
+.l2d.is-on .l2d-hit,
+.l2d.is-on .l2d-head {
+  pointer-events: auto;
 }
 
 /* 站点在 effects.css 里用 html [role="button"] 给所有按钮角色套了笔尖光标
@@ -637,13 +648,14 @@ body.l2d-on #rightside {
 /* ── 减少动态效果 ─────────────────────────────────────────────────────── */
 
 @media (prefers-reduced-motion: reduce) {
-  .l2d,
+  .l2d-canvas,
   .l2d-bubble,
   .l2d-trigger,
   .l2d-send {
     transition: none;
   }
 
+  .l2d-bar i,
   .l2d-thinking i,
   .l2d-acts span {
     animation: none;

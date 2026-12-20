@@ -57,5 +57,5 @@ git submodule update --init --recursive
 
 CI 里由 `actions/checkout` 的 `submodules: recursive` 自动拉取。
 
-自定义样式与特效位于 `source/css/custom.css`、`source/css/universe.css`、`source/js/universe.js`，
+自定义样式与特效位于 `source/css/custom.css`、`source/css/effects.css`、`source/js/universe.js`，
 通过 `_config.butterfly.yml` 的 `inject` 注入，与主题解耦，升级主题不会丢失。

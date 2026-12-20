@@ -93,11 +93,12 @@
   }
 
   function start() {
-    /* pjax 会换掉整块侧边栏，元素变了就强制重算一次农历 */
+    stop();
+    /* pjax 会换掉整块侧边栏，元素变了就强制重算一次农历；
+       若当前页没有时间卡片（如 404），上面已先停掉旧定时器。 */
     lastDay = '';
     if (!cache()) return;
     render();
-    stop();
     timer = setInterval(render, 1000);
   }
 

@@ -14,12 +14,15 @@
     }
     return u;
   }
-  function setCover(img, raw) {
+  function setCover(img, raw, onFallback) {
     if (!img || !raw) return;
     var proxied = coverUrl(raw);
     img.onerror = function () {
       img.onerror = null;
-      if (proxied !== raw) img.src = raw;
+      if (proxied !== raw) {
+        img.src = raw;
+        if (typeof onFallback === 'function') onFallback(raw);
+      }
     };
     if (img.getAttribute('src') !== proxied) img.src = proxied;
   }
@@ -54,7 +57,7 @@
   /* 用 injahow 这个源：同一歌单在 i-meto 上有近半数播放地址返回 404（版权），
      这里 51 首全部可播。不同源的字段名不一致，loadPlaylist() 里做了归一化。 */
   /* 解析服务地址，按顺序尝试：
-     1) /meting/ —— 自建（/opt/meting/server.js），与博客同源，无第三方依赖；
+     1) /meting/ —— 自建解析服务，无第三方依赖；
      2) 备用 —— 自建服务挂了也不至于整个音乐页白屏。
      换源只改这个数组，渲染逻辑不用动。 */
   var METING_APIS = [
@@ -178,7 +181,7 @@
     });
   }
 
-  function setPlayMode(m, silent) {
+  function setPlayMode(m) {
     var ok = false;
     for (var i = 0; i < MODES.length; i++) if (MODES[i].id === m) ok = true;
     if (!ok) return;
@@ -186,7 +189,6 @@
     try { localStorage.setItem(MODE_KEY, m); } catch (e) {}
     rebuildOrder();
     syncModeButtons();
-    if (!silent) console.log('[music] 播放模式：' + modeInfo().label);
   }
 
   function cyclePlayMode() {
@@ -539,7 +541,7 @@
 
   function load(i, autoplay, resumeAt) {
     if (!playlist.length) return;
-    index = (i + playlist.length) % playlist.length;
+    index = ((i % playlist.length) + playlist.length) % playlist.length;
     var item = playlist[index];
     currentKey = trackKey(item);
     countedForLoad = false;
@@ -599,12 +601,32 @@
        Access-Control-Allow-Origin: *，万一哪个源不回，播放会直接失败——
        error 处理里有降级，去掉 crossOrigin 重试一次。 */
     audio.crossOrigin = 'anonymous';
-    requestAnimationFrame(progressLoop);
-    /* 调试钩子，也给看板娘用：她能通过它切歌、暂停。
+    /* 调试钩子，也给看板娘用：她能通过它播放、暂停、切歌、控制字幕。
        control 只暴露几个无副作用的动作，不开放任意函数。 */
     window.__mp = {
       audio: audio,
-      control: function (what) {
+      control: function (what, arg) {
+        if (what === 'lyric') {
+          lyricManual = (arg === null || arg === undefined) ? null : !!arg;
+          syncLyricVisible();
+          return true;
+        }
+        if (what === 'pause') {
+          audio.pause();
+          return true;
+        }
+        if (what === 'play') {
+          if (audio.src) {
+            audio.play().catch(function () {});
+            return true;
+          }
+          if (!playlist.length) {
+            loadPlaylist();
+            return false;
+          }
+          resume();
+          return true;
+        }
         if (!playlist.length) return false;
         if (what === 'next') { next(); return true; }
         if (what === 'prev') { prev(); return true; }
@@ -613,7 +635,7 @@
     };
     var savedMode = 'seq';
     try { savedMode = localStorage.getItem(MODE_KEY) || 'seq'; } catch (e) {}
-    setPlayMode(savedMode, true);
+    setPlayMode(savedMode);
 
     audio.addEventListener('play', function () {
       failCount = 0;
@@ -624,6 +646,8 @@
       playBtn.setAttribute('aria-label', '暂停');
       highlightRow();
       if (npOpen) npSyncPlayIcon();
+      syncProgressLoop();
+      syncNpLoops();
     });
 
     audio.addEventListener('pause', function () {
@@ -634,6 +658,8 @@
       highlightRow();
       saveState(true);
       if (npOpen) npSyncPlayIcon();
+      syncProgressLoop();
+      syncNpLoops();
     });
 
     audio.addEventListener('timeupdate', function () {
@@ -666,8 +692,9 @@
 
     audio.addEventListener('error', function () {
       /* 带了 crossOrigin 但源没回 CORS 头，浏览器会当成加载失败（code 4）。
-         去掉再试一次——宁可没有频谱，也不能没声音。只试一次。 */
-      if (audio.crossOrigin && !corsDropped && audio.error &&
+         仅在尚未绑定 Web Audio MediaElementSource 时去掉再试——绑定后再去
+         crossOrigin 会触发规范静音，反而变成“正在放但没声音”。只试一次。 */
+      if (!actx && audio.crossOrigin && !corsDropped && audio.error &&
           audio.error.code === 4) {
         corsDropped = true;
         var retry = audio.src;
@@ -832,6 +859,7 @@
   var lyric = { key: '', lines: [], trans: [], meta: {}, pure: false, ready: false };
   var lyricEl = null, lyricColEls = [], lyricTransEl = null;
   var lyricGen = 0, lyricTimer = 0, lyricIdx = -2, lyricPaintedAt = 0;
+  var lyricManual = null;   /* 看板娘手动显隐字幕时记录，避免被 play/pause/pjax 覆盖 */
 
   var LRC_SRC = '\\[(\\d{1,2}):(\\d{2})(?:[.:](\\d{1,3}))?\\]';
   var CREDIT_RE = /^([\u4e00-\u9fa5A-Za-z]{1,8})\s*[:：]\s*(.+)$/;
@@ -990,7 +1018,7 @@
      字很奇怪，所以隐掉。 */
   function syncLyricVisible() {
     var playing = audio && !audio.paused && !!audio.src;
-    var on = playing || isMusicPage();
+    var on = lyricManual !== null ? lyricManual : (playing || isMusicPage());
     document.body.classList.toggle('lyric-on', on);
   }
 
@@ -1124,19 +1152,34 @@
     el.textContent = String(text || '').replace(/ /g, ' ');
   }
 
-  /* 换句靠这个循环推。
+  /* 换句与沉浸页进度条靠这个循环推。仅在播放中或沉浸页打开且页面可见时运行，
+     空闲或切后台时停帧，不在未放歌的普通页面常驻空转。 */
+  var progressRaf = 0;
 
-     原来挂在 timeupdate 上，那是 4Hz（250ms 一跳），快歌里字幕
-     明显慢半拍。rAF 跟着刷新率走，16ms 内就能反应。
-     syncLyric 内部有「idx 没变就 return」的短路，空转开销很小。 */
+  function shouldRunProgress() {
+    if (document.hidden) return false;
+    return !!((audio && !audio.paused) || npOpen);
+  }
+
+  function syncProgressLoop() {
+    if (shouldRunProgress()) {
+      if (!progressRaf) progressRaf = requestAnimationFrame(progressLoop);
+    } else if (progressRaf) {
+      cancelAnimationFrame(progressRaf);
+      progressRaf = 0;
+    }
+  }
+
   function progressLoop() {
+    progressRaf = 0;
+    if (!shouldRunProgress()) return;
     if (audio && !audio.paused) {
       syncLyric(audio.currentTime || 0);
     }
     /* 沉浸页的进度条也挂这里。timeupdate 只有 4Hz，
        全屏那么大一条进度会明显一跳一跳。 */
     if (npOpen) npTick();
-    requestAnimationFrame(progressLoop);
+    progressRaf = requestAnimationFrame(progressLoop);
   }
 
   /* 短间隔换句：不滚动，只让字“浮”上来。
@@ -1305,7 +1348,8 @@
     });
     pageEl.querySelector('[data-act="shuffle"]').addEventListener('click', function () {
       if (!playlist.length) { loadPlaylist(); return; }
-      load(Math.floor(Math.random() * playlist.length), true);
+      setPlayMode('shuffle');
+      load(playOrder.length ? playOrder[0] : Math.floor(Math.random() * playlist.length), true);
     });
     rowsEl.addEventListener('click', function (e) {
       var row = e.target.closest('.mp-row');
@@ -1348,9 +1392,11 @@
     /* 封面优先用歌单自己的，列表还没到时也有图可看 */
     var pic = pl.cover || (playlist[0] && playlist[0].pic) || '';
     if (pic) {
-      setCover(coverNode, pic);
+      setCover(coverNode, pic, function (raw) {
+        bgNode.style.backgroundImage = 'url("' + raw.replace(/["\\\n\r]/g, '') + '")';
+      });
       coverNode.classList.add('is-ready');
-      bgNode.style.backgroundImage = 'url("' + coverUrl(pic).replace(/"/g, '\\"') + '")';
+      bgNode.style.backgroundImage = 'url("' + coverUrl(pic).replace(/["\\\n\r]/g, '') + '")';
       // 未开始播放时，播放条也显示歌单封面，避免只有一个音符图标
       if (!audio || !audio.src) {
         setCover(coverImg, pic);
@@ -1429,6 +1475,11 @@
     if (timelineFill) timelineFill.style.width = pct + '%';
     if (timelineDot) timelineDot.style.left = pct + '%';
     if (timeEl) timeEl.textContent = fmtTime(cur) + ' / ' + fmtTime(dur);
+    if (timelineEl) {
+      timelineEl.setAttribute('aria-valuemin', '0');
+      timelineEl.setAttribute('aria-valuemax', String(Math.floor(dur)));
+      timelineEl.setAttribute('aria-valuenow', String(Math.floor(cur)));
+    }
   }
 
   function seekTo(clientX) {
@@ -1459,6 +1510,18 @@
       e.stopPropagation();
     });
     timelineEl.addEventListener('pointercancel', function () { seeking = false; });
+    timelineEl.addEventListener('keydown', function (e) {
+      if (!audio || !isFinite(audio.duration) || !audio.duration) return;
+      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+        e.preventDefault();
+        audio.currentTime = Math.max(0, Math.min(audio.duration, audio.currentTime + (e.key === 'ArrowRight' ? 5 : -5)));
+        updateProgress();
+      } else if (e.key === 'Home' || e.key === 'End') {
+        e.preventDefault();
+        audio.currentTime = e.key === 'Home' ? 0 : Math.max(0, audio.duration - 0.1);
+        updateProgress();
+      }
+    });
   }
 
   function bind() {
@@ -1557,10 +1620,10 @@
   var npEl = null, npBg = null, npImg = null, npTitle = null, npArtist = null;
   var npFill = null, npDot = null, npCur = null, npDur = null, npPlay = null;
   var npBar = null, npSpec = null, npOpen = false;
-  var npAccentColor = '#d5af89', npAccentFor = '';
+  var npAccentColor = '#d5af89', npAccentFor = '', npCoverRaw = '';
   var actx = null, analyser = null, freqData = null, specRaf = 0, corsDropped = false;
   /* 动态效果：浮尘画布、切歌转场计时 */
-  var npDust = null, dustCtx = null, dustRaf = 0, dustDots = [], dustLast = 0, dustFrozen = false, npSwapping = 0;
+  var npDust = null, dustCtx = null, dustRaf = 0, dustDots = [], dustLast = 0, npSwapping = 0;
   var npLyrics = null, npTrack = null, npLyricKey = '', npActive = -2;
   var npQueue = null, npQueueKey = '', npFocusFrom = null, npResize = null;
   var npCompact = false, npTheme = 'night', npThemeManual = false;
@@ -1803,19 +1866,19 @@
     }
     /* Opening the overlay never calls play: autoplay and the shared player stay intact. */
     npSync(); npSyncPlayIcon(); npPlay.focus({ preventScroll: true });
-    if (initSpectrum()) {
-      if (actx.state === 'suspended') actx.resume().catch(function () {});
-      if (!specRaf) specRaf = requestAnimationFrame(specLoop);
+    if (initSpectrum() && actx.state === 'suspended') {
+      actx.resume().catch(function () {});
     }
-    dustStart();
+    syncProgressLoop();
+    syncNpLoops();
   }
   function closeNp() {
     if (!npOpen) return;
     npToggleQueue(false); npOpen = false; npEl.inert = true;
     document.body.classList.remove('np-on'); npEl.classList.remove('is-on');
     npEl.setAttribute('aria-hidden', 'true');
-    if (specRaf) { cancelAnimationFrame(specRaf); specRaf = 0; }
-    dustStop();
+    syncProgressLoop();
+    syncNpLoops();
     if (npFocusFrom && npFocusFrom.isConnected) npFocusFrom.focus({ preventScroll: true });
   }
   function npSync() {
@@ -1826,12 +1889,19 @@
     npArtist.textContent = p ? p.author : artistEl.textContent;
     npEl.querySelector('.np-album-pl').textContent = audio && audio.src && npPlayingItem ? npPlayingListName : (currentPl().name || '');
     if (pic) {
-      if (npImg.getAttribute('src') !== pic) {
-        setCover(npImg, pic); npImg.style.visibility = '';
+      if (npCoverRaw !== pic) {
+        npCoverRaw = pic;
+        setCover(npImg, pic, function (raw) {
+          npBg.style.backgroundImage = 'url("' + raw.replace(/["\\\n\r]/g, '') + '")';
+        });
+        npImg.style.visibility = '';
         npBg.style.backgroundImage = 'url("' + coverUrl(pic).replace(/["\\\n\r]/g, '') + '")';
         npSwapIn();
       }
-    } else { npImg.removeAttribute('src'); npImg.style.visibility = 'hidden'; npBg.style.backgroundImage = ''; }
+    } else {
+      npCoverRaw = '';
+      npImg.removeAttribute('src'); npImg.style.visibility = 'hidden'; npBg.style.backgroundImage = '';
+    }
     var coverForHash = coverUrl(pic);
     if (coverForHash !== npAccentFor) {
       npAccentFor = coverForHash;
@@ -1938,8 +2008,7 @@
     }
   }
 
-  function specLoop() {
-    specRaf = requestAnimationFrame(specLoop);
+  function drawSpecFrame() {
     if (!analyser || !npSpec || !npOpen) return;
 
     var c = npSpec;
@@ -1981,6 +2050,17 @@
       ctx.fillRect(i * bw + bw * 0.2, ch - bh, bw * 0.6, bh);
     }
     ctx.globalAlpha = 1;
+  }
+
+  function specLoop() {
+    specRaf = 0;
+    if (!npOpen || document.hidden || !analyser || !audio || audio.paused) return;
+    drawSpecFrame();
+    specRaf = requestAnimationFrame(specLoop);
+  }
+
+  function specStop() {
+    if (specRaf) { cancelAnimationFrame(specRaf); specRaf = 0; }
   }
 
   /* ---------- 沉浸页的动态效果 ---------- */
@@ -2032,29 +2112,16 @@
     }
     return true;
   }
-  function dustStart() {
-    if (dustRaf || !npDust || !dustCtx) return;
+  function dustCanDraw() {
+    if (!npDust || !dustCtx) return false;
     /* 手机上不画：屏幕小、电池贵，那里留给歌词 */
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    if (window.matchMedia('(max-width: 700px)').matches) return;
-    dustLast = 0;
-    dustFrozen = false;
-    dustRaf = requestAnimationFrame(dustLoop);
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+    if (window.matchMedia('(max-width: 700px)').matches) return false;
+    return true;
   }
-  function dustStop() {
-    if (dustRaf) { cancelAnimationFrame(dustRaf); dustRaf = 0; }
-  }
-  function dustLoop(ts) {
-    dustRaf = requestAnimationFrame(dustLoop);
-    if (!npOpen) { dustStop(); return; }
-    var playing = !!(audio && !audio.paused);
-    /* 暂停后把最后一帧留在画布上，不再重绘：省的是一直空转的 GPU 合成 */
-    if (!playing && dustFrozen) return;
-    dustFrozen = !playing;
+  function dustDraw(dt, playing) {
     if (!dustResize()) return;
     var w = npDust.clientWidth, h = npDust.clientHeight;
-    var dt = dustLast ? Math.min(48, ts - dustLast) : 16;
-    dustLast = ts;
     var color = npTheme === 'day' ? '#897153' : (npAccentColor || '#d5af89');
     dustCtx.clearRect(0, 0, w, h);
     dustCtx.fillStyle = color;
@@ -2074,6 +2141,40 @@
       dustCtx.fill();
     }
     dustCtx.globalAlpha = 1;
+  }
+  function dustStart() {
+    if (dustRaf || !dustCanDraw()) return;
+    dustLast = 0;
+    dustRaf = requestAnimationFrame(dustLoop);
+  }
+  function dustStop() {
+    if (dustRaf) { cancelAnimationFrame(dustRaf); dustRaf = 0; }
+  }
+  function dustLoop(ts) {
+    dustRaf = 0;
+    if (!npOpen || document.hidden || !audio || audio.paused) return;
+    var dt = dustLast ? Math.min(48, ts - dustLast) : 16;
+    dustLast = ts;
+    dustDraw(dt, true);
+    dustRaf = requestAnimationFrame(dustLoop);
+  }
+  function syncNpLoops() {
+    if (!npOpen || document.hidden) {
+      specStop();
+      dustStop();
+      return;
+    }
+    var playing = !!(audio && !audio.paused);
+    if (playing) {
+      if (analyser && !specRaf) specRaf = requestAnimationFrame(specLoop);
+      dustStart();
+    } else {
+      specStop();
+      dustStop();
+      /* 暂停时绘一帧静止画布后即停帧，避免 rAF 60fps 空转 */
+      if (analyser) drawSpecFrame();
+      if (dustCanDraw()) dustDraw(0, false);
+    }
   }
 
   /* 从封面里挑一个能当强调色的平均色 */
@@ -2182,6 +2283,8 @@
     window.addEventListener('pagehide', function () { saveState(true); });
     document.addEventListener('visibilitychange', function () {
       if (document.hidden) saveState(true);
+      syncProgressLoop();
+      syncNpLoops();
     });
   }
 
@@ -2192,5 +2295,4 @@
   }
 
   document.addEventListener('pjax:complete', syncRoute);
-  document.addEventListener('pjax:success', syncRoute);
 })();

@@ -213,17 +213,15 @@
 
   // 队列播完了：把已有句子重新洗牌再来一轮，隔几轮才补几句新的
   function replenish () {
-    var reuse = archive.slice()
+    var reuse = shuffle(archive.slice())
 
-    if (reuse.length > 1 && lastLine) {
-      var idx = reuse.indexOf(lastLine)
-      if (idx !== -1) {
-        reuse.splice(idx, 1)
-        reuse.push(lastLine) // 上一句排到最后，避免紧接着重播
-      }
+    if (reuse.length > 1 && lastLine && reuse[0] === lastLine) {
+      // 洗牌后若上一句恰好落在队首，与队尾交换，避免紧接着重播
+      reuse[0] = reuse[reuse.length - 1]
+      reuse[reuse.length - 1] = lastLine
     }
 
-    pool = shuffle(reuse)
+    pool = reuse
 
     roundCount++
     if (roundCount % REFILL_EVERY === 0 && archive.length < ARCHIVE_LIMIT) {
@@ -362,9 +360,10 @@
   /* ---------- 启动 ---------- */
 
   // 队列里一有句子就开播，不必等整批取完
-  function whenReady (fn) {
+  function whenReady (fn, myGen) {
     var waited = 0
     ;(function check () {
+      if (myGen !== gen) return
       if (pool.length || waited >= 3000) {
         fn()
         return
@@ -403,19 +402,20 @@
       el.parentNode.insertBefore(caret, el.nextSibling)
     }
 
-    /* 先用上次存下的句子开播，不等网络。
-       有缓存时连一次请求都不用发，刷新页面也不会再去撞限速。 */
-    var cached = readCache()
-    if (cached.length) {
-      cached.forEach(addToArchive)
-      pool = pool.concat(shuffle(cached.slice()))
+    /* 仅首次启动时读缓存并补池，避免 pjax 多次回首页反复 concat 导致队列膨胀与多余请求。 */
+    if (!archive.length) {
+      var cached = readCache()
+      if (cached.length) {
+        cached.forEach(addToArchive)
+        pool = shuffle(cached.slice())
+      }
+
+      // 缓存够用就只补一句新的，不够才补到 POOL_SIZE
+      var need = POOL_SIZE - cached.length
+      fillPool(need > 0 ? need : 1)
     }
 
-    // 缓存够用就只补一句新的，不够才补到 POOL_SIZE
-    var need = POOL_SIZE - cached.length
-    fillPool(need > 0 ? need : 1)
-
-    whenReady(cycle)
+    whenReady(cycle, gen)
   }
 
   if (document.readyState === 'loading') {

@@ -37,6 +37,8 @@
     loading: false,
     error: ''
   };
+  /* 操作代数：防止加载音源中途关掉或连续切主题时，旧异步回调把已关掉的声音重新拉起 */
+  var opGen = 0;
 
   var btn = null;
 
@@ -202,22 +204,30 @@
   function enable () {
     if (state.loading) return;
     if (!initContext()) return;
+    var my = ++opGen;
+    var targetTheme = state.theme;
 
     var resumed = state.ctx.state === 'suspended' && state.ctx.resume
       ? state.ctx.resume()
       : Promise.resolve();
 
     resumed.then(function () {
-      return ensureTheme(state.theme);
+      if (my !== opGen) return null;
+      return ensureTheme(targetTheme);
     }).then(function (list) {
+      if (!list || my !== opGen) return;
       return playTracks(list).then(function () {
+        if (my !== opGen) {
+          list.forEach(function (audio) { if (!audio.paused) audio.pause(); });
+          return;
+        }
         state.on = true;
         state.error = '';
         setMaster(perceptual(state.volume), 0.6);
         list.forEach(function (audio) {
           setLevel(audio, audio.__spec.gain, 0.9);
         });
-        var other = state.theme === 'light' ? 'dark' : 'light';
+        var other = targetTheme === 'light' ? 'dark' : 'light';
         state.tracks[other].forEach(function (audio) {
           setLevel(audio, 0, 0.3);
           window.setTimeout(function () {
@@ -227,6 +237,7 @@
         updateUI();
       });
     }).catch(function () {
+      if (my !== opGen) return;
       state.on = false;
       if (!state.error) state.error = '再点一次开始播放';
       updateUI();
@@ -234,7 +245,9 @@
   }
 
   function disable () {
+    opGen++;
     state.on = false;
+    state.loading = false;
     state.error = '';
     setMaster(0, 0.3);
     allTracks().forEach(function (audio) { setLevel(audio, 0, 0.3); });
@@ -255,8 +268,14 @@
     updateUI();
     if (!state.on) return;
 
+    var my = ++opGen;
     ensureTheme(next).then(function (list) {
+      if (my !== opGen || !state.on || state.theme !== next) return;
       return playTracks(list).then(function () {
+        if (my !== opGen || !state.on || state.theme !== next) {
+          list.forEach(function (audio) { if (!audio.paused) audio.pause(); });
+          return;
+        }
         list.forEach(function (audio) {
           setLevel(audio, audio.__spec.gain, 0.8);
         });
@@ -269,6 +288,7 @@
         });
       });
     }).catch(function () {
+      if (my !== opGen) return;
       state.error = '切换音源失败';
       updateUI();
     });
