@@ -76,8 +76,29 @@
     }, Math.max(1000, wait))
   }
 
+  /* theme-color 跟着主题走：地址栏/状态栏颜色和页面反差太大很难看。
+     首屏那个内联脚本已经设过一次，这里只负责运行中切换后的同步。 */
+  function syncThemeColor () {
+    try {
+      var meta = document.querySelector('meta[name="theme-color"]')
+      if (!meta) return
+      var dark = document.documentElement.getAttribute('data-theme') === 'dark'
+      meta.setAttribute('content', dark ? '#1c1f24' : '#ffffff')
+    } catch (e) {}
+  }
+
   scheduledMode = desiredMode(new Date())
   scheduleNextBoundary()
+  syncThemeColor()
+
+  if (window.MutationObserver) {
+    try {
+      new MutationObserver(syncThemeColor).observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['data-theme']
+      })
+    } catch (e) {}
+  }
 
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) return
