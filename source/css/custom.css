@@ -1337,3 +1337,107 @@ div#category {
 [data-theme="light"] #page-header:not(.nav-fixed):not(.not-top-img) #nav #search-button {
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.5), 0 0 2px rgba(0, 0, 0, 0.35);
 }
+
+/* ── 18. 正文可读性补齐（2026-12-22） ─────────────────────────────────── */
+
+/* 正文图片：脚本已经补了真实 width/height，这里只负责让它别撑破容器。
+   没有 max-width 时，1600px 宽的封面图在手机上会横向溢出整页。 */
+#article-container img {
+  max-width: 100%;
+  height: auto;
+}
+
+/* h2 有主色竖条，h3 却是主题默认样式，长文里两级标题看不出层级。
+   h3 用更细的竖条 + 稍小的字号，和 h2 拉开一档但不抢。 */
+#article-container h3 {
+  padding-left: 10px;
+  border-left: 3px solid var(--theme-soft);
+  border-radius: 2px;
+  font-size: 1.12em;
+}
+#article-container h2 + h3 {
+  margin-top: 1em;
+}
+
+/* 表格外层：scripts/article-polish.js 包进来的 .table-wrap。
+   主题早就有这个类但没人用，这里补上滚动条样式和圆角，
+   窄屏下 7 列的表可以横向滑而不是挤成竖条。 */
+#article-container .table-wrap {
+  margin: 0 0 20px;
+  border-radius: var(--radius-sm);
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(63, 82, 85, 0.22) transparent;
+}
+#article-container .table-wrap::-webkit-scrollbar {
+  height: 6px;
+}
+#article-container .table-wrap::-webkit-scrollbar-track {
+  background: transparent;
+}
+#article-container .table-wrap::-webkit-scrollbar-thumb {
+  border-radius: 3px;
+  background: rgba(63, 82, 85, 0.2);
+}
+#article-container .table-wrap > table {
+  margin: 0;
+  min-width: 100%;
+}
+html[data-theme="dark"] #article-container .table-wrap::-webkit-scrollbar-thumb,
+.dark #article-container .table-wrap::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+/* 打印：把装饰层全关掉，只留正文。
+   原来没有打印样式，右下角的看板娘、背景画布、侧边栏、悬浮播放器
+   都会被打到纸上。 */
+@media print {
+  #universe,
+  #daylight,
+  .l2d,
+  .l2d-bubble,
+  .l2d-trigger,
+  #nav,
+  #aside-content,
+  #rightside,
+  #pagination,
+  .relatedPosts,
+  #post-copyright,
+  .music-dock,
+  .np-v2,
+  .noise-btn,
+  #footer,
+  #scroll-percent,
+  .post-copyright {
+    display: none !important;
+  }
+
+  body,
+  div#post,
+  div#page {
+    background: #fff !important;
+    box-shadow: none !important;
+    border: 0 !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  #article-container {
+    color: #000 !important;
+    font-size: 12pt;
+  }
+
+  /* 代码块和表格在纸上不要被裁掉 */
+  figure.highlight,
+  #article-container .table-wrap {
+    overflow: visible !important;
+    box-shadow: none !important;
+  }
+
+  a[href^="http"]::after {
+    content: " (" attr(href) ")";
+    font-size: 0.85em;
+    word-break: break-all;
+  }
+}
