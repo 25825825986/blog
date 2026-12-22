@@ -1220,7 +1220,13 @@ inject:
   head:
   # 动态接口（音乐解析 / 图片床 / 看板娘对话）跑在自建服务器上，主站是 GitHub Pages，
   # 前端必须用绝对地址访问它们。换服务器 IP 时只改下面这一行。
-  - <script>window.__BLOG_API_BASE__='https://47.98.233.253';</script> 
+  - <script>window.__BLOG_API_BASE__='https://47.98.233.253';</script>
+  # theme-color 跟随明暗主题：原来固定 #ffffff，夜间模式下浏览器地址栏
+  # 还是一条白边，和页面反差很大。首屏由下面的内联脚本按 data-theme 定，
+  # 切换主题时由 auto-theme.js 里的 MutationObserver 同步。
+  - <script>(function(){try{var t=document.documentElement.getAttribute('data-theme')==='dark'?'#1c1f24':'#ffffff';var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',t);}catch(e){}})();</script>
+  # iOS 添加到主屏幕时的图标。Safari 不看 favicon，只认这个尺寸。
+  - <link rel="apple-touch-icon" sizes="180x180" href="/img/apple-touch-icon.png">
   # 音乐播放器与沉浸页样式
   - <link rel="stylesheet" href="/css/music.css?v=20261222a">
   # 背景音按钮样式
@@ -1243,7 +1249,7 @@ inject:
   # 背景音：昼夜两套环境音（网易云音源 + Web Audio 混音）
   - <script defer src="/js/bg-noise.js?v=20261221a"></script>
   # 页面持续打开时，按本地时间自动切换明暗主题
-  - <script defer src="/js/auto-theme.js?v=20261221a"></script>
+  - <script defer src="/js/auto-theme.js?v=20261222a"></script>
   # 星空背景
   - <canvas id="universe"></canvas>
   - <script defer src="/js/universe.js?v=20261221a"></script>
