@@ -1222,7 +1222,7 @@ inject:
   # 前端必须用绝对地址访问它们。换服务器 IP 时只改下面这一行。
   - <script>window.__BLOG_API_BASE__='https://47.98.233.253';</script> 
   # 音乐播放器与沉浸页样式
-  - <link rel="stylesheet" href="/css/music.css?v=20261221a">
+  - <link rel="stylesheet" href="/css/music.css?v=20261222a">
   # 背景音按钮样式
   - <link rel="stylesheet" href="/css/bg-noise.css?v=20261221a">
   # 背景图预加载：#web_bg 的背景写在 inline style 上，浏览器要解析完样式才发现它，
@@ -1239,7 +1239,7 @@ inject:
   - <link rel="stylesheet" href="/css/live2d.css?v=20261221b">
   bottom:
   # 全局悬浮播放器，/music/ 页面复用同一个实例
-  - <script defer src="/js/music-player.js?v=20261221a"></script>
+  - <script defer src="/js/music-player.js?v=20261222a"></script>
   # 背景音：昼夜两套环境音（网易云音源 + Web Audio 混音）
   - <script defer src="/js/bg-noise.js?v=20261221a"></script>
   # 页面持续打开时，按本地时间自动切换明暗主题

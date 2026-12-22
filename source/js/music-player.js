@@ -75,14 +75,16 @@
     next: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg>',
     seq: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h12M4 12h12M4 17h8M17 9l3 3-3 3"/></svg>',
     shuffle: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>',
-    least: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4L12 2Zm7 15 .7 1.8L21.5 19l-1.8.7L19 21.5l-.7-1.8-1.8-.7 1.8-.7L19 17Z"/></svg>'
+    least: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4L12 2Zm7 15 .7 1.8L21.5 19l-1.8.7L19 21.5l-.7-1.8-1.8-.7 1.8-.7L19 17Z"/></svg>',
+    one: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 2l4 4-4 4V7H7a3 3 0 0 0-3 3v1H2v-1a5 5 0 0 1 5-5h10V2ZM7 22l-4-4 4-4v3h10a3 3 0 0 0 3-3v-1h2v1a5 5 0 0 1-5 5H7v3Zm5.4-13.4h1.9V15h-1.7v-4.2l-1.2.4-.4-1.3 1.4-.6Z"/></svg>'
   };
   var MODE_KEY = 'music-play-mode';
   var COUNT_KEY = 'music-play-counts';
   var MODES = [
     { id: 'seq', label: '顺序播放', short: '顺序', icon: ICONS.seq },
     { id: 'shuffle', label: '随机播放', short: '随机', icon: ICONS.shuffle },
-    { id: 'least', label: '少听优先', short: '少听', icon: ICONS.least }
+    { id: 'least', label: '少听优先', short: '少听', icon: ICONS.least },
+    { id: 'one', label: '单曲循环', short: '单曲', icon: ICONS.one }
   ];
 
   var dock, coverBtn, coverImg, titleEl, artistEl, playBtn, barEl;
@@ -99,7 +101,7 @@
   var start = { x: 0, y: 0, left: 0, top: 0 };
   var pendingSeek = 0;   /* 下次 load 之后要跳到的秒数（续播用） */
   var currentKey = '';   /* 当前播放曲目的「歌名|歌手」，与列表下标解耦 */
-  var playMode = 'seq';         /* seq / shuffle / least，一个按钮循环切 */
+  var playMode = 'seq';         /* seq / shuffle / least / one，一个按钮循环切 */
   var playOrder = [];           /* 非顺序模式下的播放次序，存 playlist 下标 */
   var countedForLoad = false;   /* 暂停后继续也会触发 play，同一次 load 只记一次 */
   var lastSaveAt = 0;    /* 上次落盘时间，用来给 timeupdate 节流 */
@@ -179,9 +181,16 @@
       b.setAttribute('aria-label', label);
       b.dataset.mode = playMode;
     });
+    var heroMode = pageEl && pageEl.querySelector('[data-act="mode"]');
+    if (heroMode) {
+      heroMode.innerHTML = info.icon + '<span>' + info.label + '</span>';
+      heroMode.setAttribute('title', '播放模式：' + info.label + '，点击切换');
+      heroMode.setAttribute('aria-label', '播放模式：' + info.label + '，点击切换');
+      heroMode.dataset.mode = playMode;
+    }
   }
 
-  function setPlayMode(m) {
+  function setPlayMode(m, silent) {
     var ok = false;
     for (var i = 0; i < MODES.length; i++) if (MODES[i].id === m) ok = true;
     if (!ok) return;
@@ -189,6 +198,11 @@
     try { localStorage.setItem(MODE_KEY, m); } catch (e) {}
     rebuildOrder();
     syncModeButtons();
+    if (npEl && npOpen) npSyncPlayIcon();
+    if (!silent) {
+      var info = modeInfo();
+      toast('播放模式：' + info.label + (m === 'one' ? '，播完自动重播这首' : ''));
+    }
   }
 
   function cyclePlayMode() {
@@ -199,7 +213,7 @@
 
   function stepByOrder(delta) {
     if (!playlist.length) return;
-    if (playMode === 'seq') { load(index + delta, true); return; }
+    if (playMode === 'seq' || playMode === 'one') { load(index + delta, true); return; }
     if (playOrder.length !== playlist.length) rebuildOrder();
     var pos = index >= 0 ? playOrder.indexOf(index) : -1;
     if (pos < 0) pos = delta > 0 ? -1 : 0;
@@ -456,6 +470,22 @@
     return MUSIC_PATHS.indexOf(p) !== -1;
   }
 
+  var toastEl = null, toastTimer = 0;
+  function toast(text) {
+    if (!text) return;
+    if (!toastEl) {
+      toastEl = document.createElement('div');
+      toastEl.className = 'music-toast';
+      toastEl.setAttribute('role', 'status');
+      toastEl.setAttribute('aria-live', 'polite');
+      document.body.appendChild(toastEl);
+    }
+    toastEl.textContent = text;
+    toastEl.classList.add('is-on');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.classList.remove('is-on'); }, 1900);
+  }
+
   function build() {
     dock = document.createElement('div');
     dock.id = 'music-dock';
@@ -635,7 +665,7 @@
     };
     var savedMode = 'seq';
     try { savedMode = localStorage.getItem(MODE_KEY) || 'seq'; } catch (e) {}
-    setPlayMode(savedMode);
+    setPlayMode(savedMode, true);
 
     audio.addEventListener('play', function () {
       failCount = 0;
@@ -688,7 +718,14 @@
     /* 拖动进度条、暂停、关页面，都立刻记一次，别等下一个 4 秒 */
     audio.addEventListener('seeked', function () { saveState(true); });
 
-    audio.addEventListener('ended', next);
+    audio.addEventListener('ended', function () {
+      if (playMode === 'one') {
+        try { audio.currentTime = 0; } catch (e) {}
+        audio.play().catch(function () {});
+        return;
+      }
+      next();
+    });
 
     audio.addEventListener('error', function () {
       /* 带了 crossOrigin 但源没回 CORS 头，浏览器会当成加载失败（code 4）。
@@ -1309,6 +1346,7 @@
       '<div class="mp-hero__ops">',
       '<button class="mp-btn mp-btn--primary" type="button" data-act="playall">' + ICONS.play + '<span>播放全部</span></button>',
       '<button class="mp-btn" type="button" data-act="shuffle">随机播放</button>',
+      '<button class="mp-btn mp-btn--mode" type="button" data-act="mode" aria-label="播放模式，点击切换">' + ICONS.seq + '<span>顺序播放</span></button>',
       '</div>',
       '</div>',
       '<span class="mp-hero__folio" aria-hidden="true"></span>',
@@ -1351,6 +1389,9 @@
       setPlayMode('shuffle');
       load(playOrder.length ? playOrder[0] : Math.floor(Math.random() * playlist.length), true);
     });
+    pageEl.querySelector('[data-act="mode"]').addEventListener('click', function () {
+      cyclePlayMode();
+    });
     rowsEl.addEventListener('click', function (e) {
       var row = e.target.closest('.mp-row');
       if (!row) return;
@@ -1370,6 +1411,7 @@
     renderRows();
     renderTabs();
     syncPlayAllLabel();
+    syncModeButtons();
   }
 
   function updateHero() {
@@ -1933,7 +1975,9 @@
     npEl.classList.toggle('is-playing', on);
     npPlay.innerHTML = on ? ICONS.pause : ICONS.play; npPlay.setAttribute('aria-label', on ? '暂停' : '播放');
     npEl.querySelector('.np-state').textContent = on ? '正在播放' : '暂停片刻';
-    npEl.querySelector('.np-playing-label').textContent = on ? '正在聆听' : '空格，继续听';
+    npEl.querySelector('.np-playing-label').textContent = playMode === 'one'
+      ? (on ? '单曲循环中' : '单曲循环 · 暂停')
+      : (on ? '正在聆听' : '空格，继续听');
   }
   function npSyncLyrics(t) {
     var key = lyric.key + ':' + !!lyric.ready + ':' + lyric.lines.length + ':' + !!lyric.failed;
