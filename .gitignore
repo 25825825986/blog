@@ -11,3 +11,6 @@ _multiconfig.yml
 .workbuddy-ai/
 .perf-backup/
 .trash/
+
+# Local preview demos
+demo/
