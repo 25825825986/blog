@@ -19,7 +19,7 @@
     preview: '/live2d/models/feiyu/preview.webp',
     api: (window.__BLOG_API_BASE__ || '') + '/api/chat',
     delay: 2600,
-    turns: 8
+    turns: 7
   };
 
   /* ── 站主身份 ──────────────────────────────────────────────────────
@@ -176,12 +176,10 @@
   ];
 
   var GREETINGS = [
-    '来了，随便看',
-    '想聊什么？站里的事我大概都知道',
-    '七篇，写的都是踩过的坑',
-    '有问题问我，答不上来我会说不知道',
-    '慢点看，不着急',
-    '这站空过十个月，最近才有点人气'
+    '来啦，慢慢看',
+    '我在这儿呢',
+    '有想翻的文章，我帮你找',
+    '今天想看点什么？'
   ];
 
   var el = {};
@@ -649,10 +647,10 @@
     var title = (document.title || '').split('|')[0].trim();
     var path = location.pathname;
     if (path.indexOf('/post/') === 0 && title) {
-      return '这篇《' + title + '》，看完了？有不懂的问我';
+      return '《' + title + '》，这篇可以慢慢看';
     }
-    if (path.indexOf('/music/') === 0) return '在听歌啊，歌单是我接的';
-    if (path === '/' || path === '/index.html') return '欢迎，上面几篇都是最近写的';
+    if(path.indexOf('/music')===0) return pageContext().playing?'这首听着怎么样？':'挑首喜欢的吧';
+    if(path==='/')return '来啦，我在右下角';
     if (path.indexOf('/archives') === 0) return '都在这儿了，按时间排的';
     return '';
   }
@@ -908,7 +906,7 @@
       search_posts: '翻了翻站里的文章',
       set_theme: args && args.mode === 'light' ? '把页面切到白天了' : '把页面切到夜间了',
       control_music: args && args.action === 'pause' ? '把歌暂停了'
-        : args && args.action === 'next' ? '换了一首' : '把歌放起来了',
+        : args && args.action==='prev'?'切到上一首了':args && args.action==='next'?'换了一首':'把歌放起来了',
       toggle_lyric: args && args.show === false ? '把字幕收起来了' : '把字幕放出来了',
       reset_position: '挪回角落了'
     };
@@ -1445,6 +1443,11 @@
     el.send.disabled = b;
   }
 
+  var tabId='';
+  try {
+    var tabBytes=window.crypto.getRandomValues(new Uint8Array(12));
+    tabId='tab-'+Array.from(tabBytes,function(x){return x.toString(16).padStart(2,'0');}).join('');
+  }catch(e){}
   function ask(raw) {
     var q = String(raw || '').trim();
     if (!q || STATE.busy) return;
@@ -1466,7 +1469,9 @@
     el.live = pushMsg('assistant', '');
     el.live.innerHTML = '<span class="l2d-thinking"><i></i><i></i><i></i></span>';
 
-    var msgs = STATE.history.concat([{ role: 'user', content: q }]).slice(-CFG.turns * 2);
+    var msgs=STATE.history.slice(-CFG.turns*2);
+    while(msgs.length && msgs[0].role!=='user')msgs.shift();
+    msgs.push({role:'user',content:q});
 
     var headers = { 'Content-Type': 'application/json' };
     if (ownerToken) headers['X-L2D-Owner'] = ownerToken;
@@ -1474,7 +1479,7 @@
     fetch(CFG.api, {
       method: 'POST',
       headers: headers,
-      body: JSON.stringify({ messages: msgs, context: pageContext(), visitor_id: visitorId || undefined })
+      body:JSON.stringify({messages:msgs,context:pageContext(),visitor_id:visitorId||undefined,tab_id:ownerToken?tabId:undefined})
     }).then(function (res) {
       if (!res.ok) {
         return res.text().then(function (t) {
@@ -1518,19 +1523,32 @@
   }
 
   function readStream(res) {
-    if (!res.body || !res.body.getReader) {
-      return res.text().then(function (t) {
-        if (el.live) renderRich(el.live, t);
-        return { text: t, acts: 0 };
-      });
-    }
-
-    var reader = res.body.getReader();
-    var decoder = new TextDecoder();
+    var reader=res.body && res.body.getReader && typeof TextDecoder!=='undefined' ? res.body.getReader() : null;
+    var decoder = reader ? new TextDecoder() : null;
     var buf = '';
     var full = '';
     var evt = '';          /* 当前 SSE 事件名，遇到空行重置 */
-    var acted = 0;         /* 这轮执行了几个工具 */
+    var acted=0,actions=[],failed='';
+    function verify(o){
+      var a=window.__mp && window.__mp.audio, before=a && a.src, arg=o.args||{};
+      var start=Date.now();
+      var ok=false;
+      try{ok=runTool(o.name,arg);}catch(e){}
+      return new Promise(function(resolve){
+        function check(){
+          var done=ok;
+          if(o.name==='control_music'){
+            done=ok && a && (arg.action==='pause'?a.paused:(!a.paused && !a.error && a.readyState>=2 && (arg.action==='play'||a.src!==before)));
+          }else if(o.name==='set_theme')done=ok && document.documentElement.getAttribute('data-theme')===arg.mode;
+          else if(o.name==='toggle_lyric')done=ok && document.body.classList.contains('lyric-on')===(arg.show!==false);
+          if(done){acted++;noteAct(o.name,arg);resolve();return;}
+          if(ok && Date.now()-start<3500){setTimeout(check,100);return;}
+          failed=o.name==='control_music'?'这次没确认播放器的状态，看看左下角吧':'这下没确认成功，麻烦看一眼页面';
+          resolve();
+        }
+        check();
+      });
+    }
 
     function processLine(line) {
       if (!line) { evt = ''; return; }
@@ -1550,10 +1568,7 @@
       if (evt === 'act') {
         try {
           var o = JSON.parse(payload);
-          if (o && o.name && runTool(o.name, o.args)) {
-            acted++;
-            noteAct(o.name, o.args);
-          }
+          if(o && o.name)actions.push(o);
         } catch (e) {}
         return;
       }
@@ -1574,18 +1589,27 @@
         if (t) {
           STATE.speaking = true;
           full += t;
-          if (el.live) renderRich(el.live, stripAct(full));
+          if(el.live){
+            renderRich(el.live,stripAct(full));
+            if(full===t && el.live.animate && !window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+              el.live.animate([{opacity:.4},{opacity:1}],{duration:140});
+          }
           scrollLog();
         }
       } catch (e) {}
     }
 
-    function pump() {
+    function complete(){
+      return actions.reduce(function(p,o){return p.then(function(){return verify(o);});},Promise.resolve()).then(function(){
+        return {text:failed || full, acts:acted};
+      });
+    }
+    function pump(){
       return reader.read().then(function (r) {
         if (r.done) {
           buf += decoder.decode();
           if (buf) processLine(buf.replace(/\r$/, ''));
-          return { text: full, acts: acted };
+          return complete();
         }
         buf += decoder.decode(r.value, { stream: true });
 
@@ -1599,6 +1623,10 @@
       });
     }
 
+    if(!reader) return res.text().then(function(t){
+      t.split(/\r?\n/).forEach(processLine);
+      return complete();
+    });
     return pump();
   }
 
