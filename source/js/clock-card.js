@@ -35,7 +35,8 @@
   }
 
   function cache() {
-    el.hm = document.getElementById('clock-hm');
+    el.hour = document.getElementById('clock-hour');
+    el.minute = document.getElementById('clock-minute');
     el.sec = document.getElementById('clock-sec');
     el.date = document.getElementById('clock-date');
     el.fill = document.getElementById('clock-fill');
@@ -43,7 +44,7 @@
     el.pct = document.getElementById('clock-pct');
     el.lunar = document.getElementById('clock-lunar');
     el.jieqi = document.getElementById('clock-jieqi');
-    return !!(el.hm && el.sec && el.date);
+    return !!(el.hour && el.minute && el.sec && el.date);
   }
 
   /* ── 农历 / 节气：一天只算一次 ─────────────────────────────────────────── */
@@ -77,7 +78,8 @@
     var m = now.getMinutes();
     var s = now.getSeconds();
 
-    el.hm.textContent = pad(h) + ':' + pad(m);
+    el.hour.textContent = pad(h);
+    el.minute.textContent = pad(m);
     el.sec.textContent = pad(s);
     el.date.textContent =
       now.getFullYear() + '年' + (now.getMonth() + 1) + '月' + now.getDate() + '日 ' +

@@ -236,7 +236,8 @@ button:focus-visible,
   align-items: center;
   overflow: visible;
 }
-#nav #blog-info .nav-site-title {
+#nav #blog-info .nav-site-title,
+#page-header.nav-fixed #nav #blog-info > .nav-site-title:last-child {
   display: inline-flex;
   align-items: center;
   gap: 10px;
@@ -324,7 +325,7 @@ button:focus-visible,
    nav-fixed 状态下 #nav 是 position:fixed; top:-60px（整体藏在视口上方），
    而下拉菜单绝对定位在 .menus_item 里，会跟着一起上移，只剩一截卡在屏幕顶部。
    鼠标停在下拉菜单里时 .menus_item:hover 依然成立，所以必须显式关掉。 */
-#page-header.nav-fixed:not(.nav-visible) #nav .menus_item_child {
+#page-header.nav-fixed:not(.fixed):not(.nav-visible) #nav .menus_item_child {
   display: none;
 }
 

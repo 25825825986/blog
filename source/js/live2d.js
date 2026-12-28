@@ -4,7 +4,7 @@
    几处刻意的选择：
    - 全部 DOM 由脚本创建，不改主题模板，也不改 layout.pug。
    - 首屏之后才加载，模型 1.8 MB + 引擎 770 KB，不能拖慢首屏。
-   - 手机上不自动加载，先给一个小圆点，点了才下模型。
+   - 手机上先显示头像入口，点开时才加载模型。
    - 容器 pointer-events: none，只有人物躯干那一小块热区可点。
    ------------------------------------------------------------------------ */
 (function () {
@@ -21,6 +21,10 @@
     delay: 2600,
     turns: 8
   };
+
+  var shareHash = '#meet-fengyue';
+  var reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+  var compact = window.matchMedia('(max-width: 768px), (max-height: 480px)');
 
   /* ── 站主身份 ──────────────────────────────────────────────────────
 
@@ -175,15 +179,6 @@
     '你手挺凉'
   ];
 
-  var GREETINGS = [
-    '来了，随便看',
-    '想聊什么？站里的事我大概都知道',
-    '七篇，写的都是踩过的坑',
-    '有问题问我，答不上来我会说不知道',
-    '慢点看，不着急',
-    '这站空过十个月，最近才有点人气'
-  ];
-
   var el = {};
   var app = null;
   var model = null;
@@ -231,6 +226,17 @@
   }
 
   var ANIMS = {
+    /* 先转向访客，再眨眼。动作写入模型的差值，睁眼的默认值是 1。 */
+    welcome: { dur: 1.65, fn: function (u) {
+      var lean = hold(u, .28, .64);
+      var wink = smooth(u, .21, .29) * (1 - smooth(u, .39, .48));
+      return {
+        ParamAngleZ: 9 * lean, ParamAngleY: -4 * lean,
+        ParamBodyAngleZ: 3 * Math.sin(Math.PI * u),
+        ParamEyeLOpen: -wink, ParamEyeSmile: .7 * lean,
+        ParamMouthForm: .55 * lean, ParamBrowRY: .22 * lean
+      };
+    } },
     /* 点头：先快后慢地低一下 */
     nod: { dur: 1.05, fn: function (u) {
       var b = Math.sin(Math.PI * u);
@@ -291,8 +297,8 @@
       return {
         ParamAngleY: 13 * k,
         ParamAngleZ: 5 * k,
-        ParamEyeLOpen: 1 - 0.94 * shut,
-        ParamEyeROpen: 1 - 0.94 * shut,
+        ParamEyeLOpen: -0.94 * shut,
+        ParamEyeROpen: -0.94 * shut,
         ParamMouthOpenY: 0.12 * shut
       };
     } },
@@ -304,8 +310,8 @@
       return {
         ParamAngleY: -5 * b,
         ParamEyeSmile: 0.9 * e,
-        ParamEyeLOpen: 1 - 0.9 * e,
-        ParamEyeROpen: 1 - 0.9 * e,
+        ParamEyeLOpen: -0.9 * e,
+        ParamEyeROpen: -0.9 * e,
         ParamMouthOpenY: 0.22 * b,
         ParamMouthForm: 0.55 * b
       };
@@ -330,8 +336,8 @@
       return {
         ParamAngleY: 11 * h,
         ParamAngleZ: -3.5 * h,
-        ParamEyeLOpen: 1 - h,
-        ParamEyeROpen: 1 - h,
+        ParamEyeLOpen: -h,
+        ParamEyeROpen: -h,
         ParamMouthForm: -0.55 * h,
         ParamBrowLAngle: 0.3 * h,
         ParamBrowRAngle: 0.3 * h,
@@ -389,8 +395,8 @@
       return {
         ParamAngleY: -13 * open,
         ParamAngleZ: 3 * open,
-        ParamEyeLOpen: 1 - shut,
-        ParamEyeROpen: 1 - shut,
+        ParamEyeLOpen: -shut,
+        ParamEyeROpen: -shut,
         ParamMouthOpenY: 0.8 * open,
         ParamBrowLY: 0.45 * open,
         ParamBrowRY: 0.45 * open
@@ -404,8 +410,8 @@
       return {
         ParamAngleY: -13 * h,
         ParamAngleZ: 3.5 * h + shiver,
-        ParamEyeLOpen: 1 - 0.96 * h,
-        ParamEyeROpen: 1 - 0.96 * h,
+        ParamEyeLOpen: -0.96 * h,
+        ParamEyeROpen: -0.96 * h,
         ParamMouthForm: 0.35 * h,
         ParamBrowLY: 0.5 * h,
         ParamBrowRY: 0.5 * h
@@ -527,8 +533,8 @@
         PARAM_EXP7: 0.85 * h,
         ParamAngleY: 11 * h + 3 * nod * h,
         ParamAngleZ: 4 * h,
-        ParamEyeLOpen: 1 - 0.95 * h,
-        ParamEyeROpen: 1 - 0.95 * h,
+        ParamEyeLOpen: -0.95 * h,
+        ParamEyeROpen: -0.95 * h,
         ParamMouthOpenY: 0.12 * h
       };
     } }
@@ -544,7 +550,7 @@
 
   function react(name) {
     var a = ANIMS[name];
-    if (!a) return;
+    if (!a || reduced.matches) return;
     lastReact = Date.now();
     anim = { t0: performance.now(), dur: a.dur * 1000, fn: a.fn };
   }
@@ -568,7 +574,7 @@
   function scheduleIdle() {
     clearTimeout(idleTimer);
     idleTimer = setTimeout(function () {
-      if (STATE.ready && !STATE.busy && !anim && Date.now() - lastReact > 6000) {
+      if (STATE.ready && !document.hidden && !STATE.open && !STATE.busy && !el.root.classList.contains('is-parked') && !anim && Date.now() - lastReact > 6000) {
         react(pick(QUIET));
       }
       scheduleIdle();
@@ -646,16 +652,25 @@
 
   /* 她得知道自己在哪一页。pjax 换页后 location 会变，所以每次现算。 */
   function contextLine() {
-    var title = (document.title || '').split('|')[0].trim();
-    var path = location.pathname;
-    if (path.indexOf('/post/') === 0 && title) {
-      return '这篇《' + title + '》，看完了？有不懂的问我';
-    }
-    if (path.indexOf('/music/') === 0) return '在听歌啊，歌单是我接的';
-    if (path === '/' || path === '/index.html') return '欢迎，上面几篇都是最近写的';
-    if (path.indexOf('/archives') === 0) return '都在这儿了，按时间排的';
-    return '';
+    if (location.pathname.indexOf('/post/') === 0) return '读到哪儿了？来聊聊这篇文章吧。';
+    if (location.pathname.indexOf('/music/') === 0) return '放首歌吧，我们边听边聊。';
+    return '我是风月，陪你读篇文章、听首歌。';
   }
+
+  function icon(path) {
+    return '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="' + path + '"/></svg>';
+  }
+
+  var icons = {
+    chat: icon('M21 11.5a9 8.5 0 0 1-9 8.5 10 10 0 0 1-4-.9L3 21l1.3-4.9A8 8 0 0 1 3 11.5a9 8.5 0 0 1 18 0ZM8 12h.1M12 12h.1M16 12h.1'),
+    book: icon('M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14'),
+    music: icon('M9 17V5l11-2v12M9 17a3.5 2.7 0 1 1-7 0 3.5 2.7 0 1 1 7 0M20 15a3.5 2.7 0 1 1-7 0 3.5 2.7 0 1 1 7 0'),
+    moon: icon('M20.5 14A9 9 0 0 1 10 3.5 9 9 0 1 0 20.5 14ZM17 3v6m-3-3h6'),
+    sun: icon('M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1'),
+    share: icon('M10 14 21 3m-7 0h7v7M10 4H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-5'),
+    close: icon('M6 6l12 12M18 6 6 18'),
+    send: icon('M4 12h15m-6-6 6 6-6 6')
+  };
 
   function buildDom() {
     var root = document.createElement('div');
@@ -668,28 +683,34 @@
       '<div class="l2d-bar" aria-hidden="true"><i></i></div>' +
       '<div class="l2d-head" role="button" aria-label="摸摸头"></div>' +
       '<div class="l2d-hit" role="button" tabindex="0" aria-label="跟看板娘说话"></div>' +
-      '<div class="l2d-bubble" hidden>' +
+      '<button class="l2d-invite" type="button" aria-controls="l2d-chat">' + icons.chat + '和我聊聊</button>' +
+      '<section class="l2d-bubble" id="l2d-chat" aria-label="和风月酌酒聊天" hidden>' +
       '  <div class="l2d-paper">' +
       '    <div class="l2d-card-head">' +
-      '      <span class="l2d-avatar" aria-hidden="true">风</span>' +
+      '      <span class="l2d-avatar" aria-hidden="true"></span>' +
       '      <div class="l2d-headmeta">' +
       '        <span class="l2d-who">风月酌酒</span>' +
-      '        <span class="l2d-sub">窗边闲谈</span>' +
+      '        <span class="l2d-sub">AI 看板娘</span>' +
       '      </div>' +
-      '      <time class="l2d-clock"></time>' +
-      '      <button class="l2d-close" type="button" aria-label="收起对话框">×</button>' +
+      '      <button class="l2d-share" type="button" title="复制本页的看板娘邀请链接" aria-label="复制本页的看板娘邀请链接">' + icons.share + '分享</button>' +
+      '      <button class="l2d-close" type="button" aria-label="收起对话框">' + icons.close + '</button>' +
       '    </div>' +
-      '    <div class="l2d-log" role="log" aria-live="polite"></div>' +
+      '    <div class="l2d-log" role="log" aria-label="对话记录" aria-live="polite"></div>' +
+      '    <div class="l2d-notice" role="status" hidden></div>' +
+      '    <div class="l2d-quick" role="group" aria-label="快捷操作">' +
+      '      <button type="button" data-quick="read">' + icons.book + '<span>挑篇文章</span></button>' +
+      '      <button type="button" data-quick="music">' + icons.music + '<span>听首歌</span></button>' +
+      '      <button type="button" data-quick="theme"></button>' +
+      '    </div>' +
       '    <form class="l2d-form">' +
-      '      <input class="l2d-input" type="text" maxlength="120" autocomplete="off" ' +
-      '             enterkeyhint="send" placeholder="跟她说点什么…" aria-label="对看板娘说的话">' +
-      '      <button class="l2d-send" type="submit" aria-label="发送">' +
-      '        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h14M12 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
-      '      </button>' +
+      '      <input class="l2d-input" type="text" maxlength="120" autocomplete="off" enterkeyhint="send" placeholder="和风月聊点什么…" aria-label="对看板娘说的话">' +
+      '      <button class="l2d-send" type="submit" aria-label="发送">' + icons.send + '</button>' +
       '    </form>' +
       '  </div>' +
-      '</div>' +
-      '<button class="l2d-trigger" type="button" hidden aria-label="叫看板娘出来">风</button>';
+      '</section>' +
+      '<button class="l2d-trigger" type="button" hidden title="和风月聊聊" aria-label="和看板娘聊天" aria-controls="l2d-chat">' +
+      '  <span class="l2d-avatar" aria-hidden="true"></span><span class="l2d-label">聊聊</span>' +
+      '</button>';
 
     document.body.appendChild(root);
 
@@ -700,7 +721,16 @@
     el.hit = root.querySelector('.l2d-hit');
     el.bubble = root.querySelector('.l2d-bubble');
     el.log = root.querySelector('.l2d-log');
-    el.clock = root.querySelector('.l2d-clock');
+    el.log.addEventListener('scroll', function () {
+      followLog = el.log.scrollHeight - el.log.scrollTop - el.log.clientHeight < 24;
+    }, { passive: true });
+    el.invite = root.querySelector('.l2d-invite');
+    el.sub = root.querySelector('.l2d-sub');
+    el.notice = root.querySelector('.l2d-notice');
+    el.quick = root.querySelector('.l2d-quick');
+    el.read = el.quick.querySelector('[data-quick=read]');
+    el.music = el.quick.querySelector('[data-quick=music]');
+    el.theme = el.quick.querySelector('[data-quick=theme]');
     el.live = null;          /* 正在流式写入的那个 .l2d-say */
     el.form = root.querySelector('.l2d-form');
     el.input = root.querySelector('.l2d-input');
@@ -708,9 +738,34 @@
     el.close = root.querySelector('.l2d-close');
     el.trigger = root.querySelector('.l2d-trigger');
 
+    el.hit.setAttribute('aria-controls', 'l2d-chat');
+    el.hit.setAttribute('aria-expanded', 'false');
+    el.invite.addEventListener('click', onPoke);
+    root.querySelector('.l2d-share').addEventListener('click', shareChat);
+    el.read.addEventListener('click', recommendPost);
+    el.theme.addEventListener('click', function () {
+      runTool('set_theme', { mode: isDark() ? 'light' : 'dark' });
+      react('nod');
+    });
+    el.music.addEventListener('click', function () {
+      var playing = window.__mp && !window.__mp.audio.paused;
+      if (runTool('control_music', { action: playing ? 'pause' : 'play' })) {
+        react(playing ? 'nod' : 'hum');
+      } else showNotice('歌单还没准备好，稍后再试试。');
+    });
+    new MutationObserver(syncShortcuts).observe(document.documentElement, {
+      attributes: true, attributeFilter: ['data-theme']
+    });
+    var player = window.__mp && window.__mp.audio;
+    if (player) {
+      player.addEventListener('play', syncShortcuts);
+      player.addEventListener('pause', syncShortcuts);
+    }
+    if (STATE.history.length) rebuildLog();
+
     el.hit.addEventListener('click', onPoke);
     el.hit.addEventListener('keydown', function (e) {
-      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPoke(); }
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPoke(e); }
     });
 
     /* 摸头：头顶单独一块热区，因为它不在身体热区的范围内。
@@ -734,47 +789,139 @@
     });
     el.form.addEventListener('submit', function (e) {
       e.preventDefault();
+      if (STATE.busy || !el.input.value.trim()) return;
       var q = el.input.value;
       el.input.value = '';
       ask(q);
     });
-    el.close.addEventListener('click', function () {
-      closeBubble();
-    });
-    el.trigger.addEventListener('click', function () {
-      el.trigger.hidden = true;
+    el.close.addEventListener('click', function () { closeBubble(true); });
+    el.trigger.addEventListener('click', function (event) {
+      drag.justDragged = false;
       boot();
+      onPoke(event);
     });
 
     if (!domGlobalBound) {
       domGlobalBound = true;
       document.addEventListener('click', function (e) {
         if (!STATE.open || !el.root) return;
-        if (el.root.contains(e.target)) return;
+        if (el.root.contains(e.target) || el.trigger.contains(e.target) || e.target.id === 'darkmode') return;
         closeBubble();
       });
 
       document.addEventListener('keydown', function (e) {
-        if (e.key === 'Escape' && STATE.open) closeBubble();
+        if (e.key === 'Escape' && STATE.open && !e.isComposing) closeBubble(true);
       });
     }
   }
 
+  function isDark() {
+    return document.documentElement.getAttribute('data-theme') === 'dark';
+  }
+
+  function syncShortcuts() {
+    var dark = isDark();
+    el.theme.innerHTML = (dark ? icons.sun : icons.moon) + '<span>' + (dark ? '切到白天' : '切到夜间') + '</span>';
+    el.music.querySelector('span').textContent = window.__mp && !window.__mp.audio.paused ? '暂停音乐' : '听首歌';
+  }
+
+  var noticeTimer = 0;
+  function showNotice(text, keep) {
+    clearTimeout(noticeTimer);
+    el.notice.textContent = text;
+    el.notice.hidden = !text;
+    if (text && !keep) noticeTimer = setTimeout(function () { el.notice.hidden = true; }, 3000);
+  }
+
+  // 只使用站点公开路径，不复制查询参数、原片段或会话信息。
+  async function shareChat() {
+    var canonical = document.querySelector('link[rel=canonical]');
+    var base = canonical ? new URL(canonical.href).origin : location.origin;
+    var link = base + location.pathname + shareHash;
+    try {
+      await navigator.clipboard.writeText(link);
+      showNotice('邀请链接已复制，打开就能和我聊天。');
+      react('happy');
+    } catch (err) {
+      showNotice('长按或选中链接复制', true);
+      var field = document.createElement('input');
+      field.readOnly = true;
+      field.setAttribute('aria-label', '看板娘邀请链接');
+      field.value = link;
+      el.notice.appendChild(field);
+      field.select();
+    }
+  }
+
+  // 文章来自 Hexo 的本地搜索索引。点击推荐时不调用对话服务。
+  var posts = null, lastPost = '';
+  async function recommendPost() {
+    el.read.disabled = true;
+    try {
+      if (!posts) {
+        var res = await fetch('/search.xml');
+        if (!res.ok) throw Error('index');
+        var doc = new DOMParser().parseFromString(await res.text(), 'application/xml');
+        posts = Array.from(doc.querySelectorAll('entry')).map(function (entry) {
+          return { url: entry.querySelector('url').textContent, title: entry.querySelector('title').textContent };
+        }).filter(function (p) { return p.url.startsWith('/post/') && p.title; });
+      }
+      var other = posts.filter(function (p) { return p.url !== location.pathname; });
+      var post = pick(other.length > 1 ? other.filter(function (p) { return p.url !== lastPost; }) : other);
+      if (!post) throw Error('empty');
+      if (!STATE.open) return;
+      lastPost = post.url;
+      var old = el.log.querySelector('.l2d-post');
+      if (old) old.remove();
+      var card = document.createElement('a');
+      card.className = 'l2d-post';
+      card.href = post.url;
+      card.textContent = post.title;
+      card.insertAdjacentHTML('beforeend', icons.send);
+      el.log.appendChild(card);
+      el.read.querySelector('span').textContent = '换一篇';
+      scrollLog();
+      react('tilt');
+    } catch (err) {
+      posts = null;
+      showNotice('暂时没找到文章。');
+      var archive = document.createElement('a');
+      archive.href = '/archives/';
+      archive.textContent = '去归档看看';
+      el.notice.appendChild(archive);
+    } finally { el.read.disabled = false; }
+  }
+
+  var closeTimer = 0;
   function openBubble() {
+    clearTimeout(closeTimer);
     STATE.open = true;
+    syncShortcuts();
+    el.root.classList.add('has-chat');
+    el.hit.setAttribute('aria-expanded', 'true');
     el.bubble.hidden = false;
+    el.bubble.inert = false;
+    updatePlacement();
     requestAnimationFrame(function () {
+      if (!STATE.open) return;
       el.bubble.classList.add('is-open');
       scrollLog();
     });
   }
 
-  function closeBubble() {
+  function closeBubble(restoreFocus) {
     STATE.open = false;
+    el.hit.setAttribute('aria-expanded', 'false');
     el.bubble.classList.remove('is-open');
-    setTimeout(function () {
-      if (!STATE.open) el.bubble.hidden = true;
-    }, 240);
+    el.bubble.inert = true;
+    showNotice('');
+    clearTimeout(closeTimer);
+    closeTimer = setTimeout(function () {
+      el.bubble.hidden = true;
+      el.root.classList.remove('has-chat');
+      updatePlacement();
+      if (restoreFocus) (el.trigger.hidden ? el.hit : el.trigger).focus({ preventScroll: true });
+    }, reduced.matches ? 0 : 180);
   }
 
   /* ── 消息流 ───────────────────────────────────────────────────────
@@ -856,15 +1003,10 @@
     flush();
   }
 
+  var followLog = true;
   function scrollLog() {
-    if (el.log) el.log.scrollTop = el.log.scrollHeight;
-  }
-
-  function clockText() {
-    var d = new Date();
-    var h = d.getHours();
-    var m = d.getMinutes();
-    return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m;
+    followLog = true;
+    el.log.scrollTop = el.log.scrollHeight;
   }
 
   function pushMsg(role, text, ephemeral) {
@@ -881,7 +1023,6 @@
     while (el.log.children.length > 8) el.log.removeChild(el.log.firstChild);
 
     renderRich(body, text || '');
-    if (el.clock) el.clock.textContent = clockText();
     scrollLog();
     return body;
   }
@@ -930,7 +1071,7 @@
     var chip = document.createElement('span');
     chip.textContent = label;
     box.appendChild(chip);
-    scrollLog();
+    if (followLog) scrollLog();
   }
 
   /* 历史放 sessionStorage：刷新还在，关掉标签页就清。
@@ -968,27 +1109,21 @@
     saveLog();
   }
 
-  function onPoke() {
+  function onPoke(event) {
     if (drag.justDragged) { drag.justDragged = false; return; }
-    if (STATE.busy) return;
     STATE.interacted = true;
-
-    if (STATE.open) {
-      say(pick(GREETINGS), true);
-    } else {
+    if (!STATE.open) {
       openBubble();
-      say(contextLine() || pick(GREETINGS), true);
+      if (!STATE.busy && (!el.log.children.length || el.log.querySelector('.is-ephemeral'))) {
+        say(contextLine(), true);
+      }
+      if (!STATE.busy) react('welcome');
+    } else if (!STATE.busy) {
+      reactRandom();
     }
 
-    reactRandom();
-
-    /* 气泡可能已经被自动打招呼打开，所以聚焦不能写在 else 里，
-       否则第一次点她只会换一句词，光标不进输入框。 */
-    setTimeout(function () {
-      if (!STATE.busy) {
-        try { el.input.focus(); } catch (e) {}
-      }
-    }, 280);
+    // 手机先让访客选操作，主动点输入框时再弹出键盘。
+    if (event && !compact.matches) el.input.focus({ preventScroll: true });
   }
 
   function onHoverIn() {
@@ -1009,26 +1144,11 @@
 
      拖动和点击靠位移阈值分开：超过 4px 才算拖，否则还是点击。
      拖过之后的那个 click 必须吞掉，不然一松手就弹出气泡。 */
-  /* 气泡是 absolute 相对 .l2d 定位的，而且比容器宽（240 vs 258/300）、
-     往上长。拖到边上之后点她，气泡会整个跑到屏幕外，看着就像「点了
-     没反应」。所以拖动范围里得把气泡那块的量预留出来。
-
-     横向：气泡 right 对齐容器中心，左边缘落在容器左边界外
-           (bw − 容器宽/2) 的地方。
-     纵向：气泡最高约 280px（抬头 + 消息区 + 输入框）。 */
-  function bubbleRoom() {
-    var w = el.root.offsetWidth;
-    var bw = Math.min(340, window.innerWidth - 32);   /* 跟 CSS 的 width 一致 */
-    return {
-      x: Math.max(0, bw - w * 0.5),
-      y: 280
-    };
-  }
-
+  // 桌面聊天窗在人物左侧。拖到最左、最上时仍要能看到输入框和头顶入口。
   function clampPos(x, y) {
-    var room = bubbleRoom();
-    var maxX = Math.max(0, window.innerWidth - el.root.offsetWidth - room.x);
-    var maxY = Math.max(0, window.innerHeight - el.root.offsetHeight - room.y);
+    var w = el.root.offsetWidth;
+    var maxX = Math.max(0, window.innerWidth - w * .86 - 388);
+    var maxY = Math.max(0, window.innerHeight - Math.max(el.root.offsetHeight + 112, 536));
     return {
       x: Math.min(Math.max(0, x), maxX),
       y: Math.min(Math.max(0, y), maxY)
@@ -1036,6 +1156,7 @@
   }
 
   function setPos(x, y, save) {
+    if (compact.matches) return;
     var p = clampPos(x, y);
     pos.x = p.x;
     pos.y = p.y;
@@ -1065,6 +1186,7 @@
   }
 
   function onDragStart(e) {
+    if (compact.matches) return;
     /* 只认左键。触摸和笔没有 button 概念，不拦 */
     if (e.pointerType === 'mouse' && e.button !== 0) return;
 
@@ -1104,6 +1226,7 @@
     if (!drag.on) return;
     drag.on = false;
     el.root.classList.remove('is-dragging');
+    schedulePlacement();
 
     if (drag.moved) {
       /* 留给紧跟其后的那个 click：吞掉它，别一松手就开气泡 */
@@ -1144,9 +1267,13 @@
     if (!el.root) buildDom();
     loadPos();
 
-    /* 先让静态图出来顶着（到真正 boot 才挂 src，移动端未点开时不白下 66KB）。 */
+    /* 在模型就绪前复用头像的预览图。 */
     loadPreview();
     el.root.classList.add('is-on');
+    if (reduced.matches) {
+      STATE.booting = false;
+      return;
+    }
 
     loadScript(CFG.vendor + 'pixi.min.js')
       .then(function () { return loadScript(CFG.vendor + 'cubismcore5.min.js'); })
@@ -1157,24 +1284,23 @@
         STATE.booting = false;
         el.root.classList.add('is-ready');
         el.root.classList.remove('is-failed');
-        document.body.classList.add('l2d-on');
-        el.trigger.hidden = true;
-        maybeGreet();
+        updatePlacement();
+        onVisibility();
+        if (STATE.open && !STATE.busy) react('welcome');
+        else maybeGreet();
         scheduleIdle();
       })
       .catch(function (err) {
         STATE.booting = false;
         console.warn('[l2d]', err && err.message);
-        /* 失败后别让进度条一直转：先收掉，把触发按钮亮出来。
-           再自动重试一次，省得一次瞬时失败要等到手动点击才恢复。 */
+        /* 模型失败时仍可用静态图聊天，稍后重试一次。 */
         el.root.classList.add('is-failed');
-        el.trigger.hidden = false;
+        updatePlacement();
         if (!bootRetried) {
           bootRetried = true;
           setTimeout(function () {
             el.root.classList.remove('is-failed');
-            el.trigger.hidden = true;
-            boot();
+            updatePlacement();
           }, 6000);
         }
       });
@@ -1294,7 +1420,7 @@
 
             if (STATE.speaking) {
               wasSpeaking = true;
-              mouthPhase += 0.34;
+              mouthPhase += dt * .0204;
               var v = Math.abs(Math.sin(mouthPhase)) * (0.45 + 0.35 * Math.abs(Math.sin(mouthPhase * 0.41)));
               try { core.setParameterValueById('ParamMouthOpenY', v * 0.7); } catch (e) {}
             } else if (wasSpeaking) {
@@ -1340,7 +1466,7 @@
 
   function onVisibility() {
     if (!app) return;
-    if (document.hidden) app.ticker.stop();
+    if (document.hidden || reduced.matches || el.root.classList.contains('is-parked')) app.ticker.stop();
     else app.ticker.start();
   }
 
@@ -1357,7 +1483,7 @@
      这样鼠标在她右边她就往右看，而不是按视口中心算。 */
   function bindFocus() {
     document.addEventListener('pointermove', function (e) {
-      if (!model || !app) return;
+      if (!model || !app || reduced.matches || el.root.classList.contains('is-parked')) return;
       if (raf) return;
       var cx = e.clientX, cy = e.clientY;
       raf = requestAnimationFrame(function () {
@@ -1396,45 +1522,29 @@
     window.addEventListener('blur', recenter);
   }
 
+  // 普通访客看到邀请即可。保留站主原先的私人问候。
   function maybeGreet() {
-    var KEY = 'l2d-greeted';
+    if (!ownerToken || STATE.interacted || shouldPark(true)) return;
     try {
-      if (sessionStorage.getItem(KEY)) return;
-      sessionStorage.setItem(KEY, '1');
+      if (sessionStorage.getItem('l2d-greeted')) return;
+      sessionStorage.setItem('l2d-greeted', '1');
     } catch (e) {}
-
     setTimeout(function () {
-      if (STATE.open) return;
-
-      /* 站主：先问后端有没有话要说。后端只会在「隔了一天以上没来」时
-         才给句子，其余时候返回空，那就什么都不说——比套话自然。 */
-      if (ownerToken) {
-        fetch(CFG.api.replace(/\/chat$/, '/greet'), {
-          method: 'POST',
-          headers: { 'X-L2D-Owner': ownerToken }
-        }).then(function (r) { return r.json(); }).then(function (j) {
-          var line = j && String(j.text || '').trim();
-          if (!line || STATE.open || STATE.interacted) return;
-          openBubble();
-          say(line);
-          STATE.history.push({ role: 'assistant', content: line });
-          saveLog();
-          react('happy');
-          setTimeout(function () {
-            if (!STATE.busy && !STATE.interacted) closeBubble();
-          }, 6200);
-        }).catch(function () {});
-        return;
-      }
-
-      openBubble();
-      if (STATE.history.length) rebuildLog();
-      else say(contextLine() || pick(GREETINGS));
-      react('happy');
-      /* 用户一旦自己点开过，就不再自动收 */
-      setTimeout(function () {
-        if (!STATE.busy && !STATE.interacted) closeBubble();
-      }, 5200);
+      if (STATE.open || STATE.interacted || shouldPark(true)) return;
+      fetch(CFG.api.replace(/\/chat$/, '/greet'), {
+        method: 'POST', headers: { 'X-L2D-Owner': ownerToken }
+      }).then(function (r) { return r.json(); }).then(function (j) {
+        var line = j && String(j.text || '').trim();
+        if (!line || STATE.open || STATE.interacted || shouldPark(true)) return;
+        openBubble();
+        say(line);
+        STATE.history.push({ role: 'assistant', content: line });
+        saveLog();
+        react('happy');
+        setTimeout(function () {
+          if (!STATE.busy && !STATE.interacted) closeBubble();
+        }, 6200);
+      }).catch(function () {});
     }, 1600);
   }
 
@@ -1443,6 +1553,7 @@
     /* 思考等待首字期间不动嘴，收到流式正文后再开启 speaking；结束时统一收口。 */
     if (!b) STATE.speaking = false;
     el.send.disabled = b;
+    el.sub.textContent = b ? '正在想…' : 'AI 看板娘';
   }
 
   function ask(raw) {
@@ -1508,7 +1619,7 @@
         el.live = null;
         say('……我走神了，再说一遍？');
       }
-      scrollLog();
+      if (followLog) scrollLog();
     }).catch(function (err) {
       setBusy(false);
       if (el.live && el.live.parentNode) el.live.parentNode.remove();
@@ -1572,10 +1683,11 @@
         var d = j.choices && j.choices[0] && j.choices[0].delta;
         var t = d && d.content;
         if (t) {
+          if (!STATE.speaking) el.sub.textContent = '正在回复…';
           STATE.speaking = true;
           full += t;
           if (el.live) renderRich(el.live, stripAct(full));
-          scrollLog();
+          if (followLog) scrollLog();
         }
       } catch (e) {}
     }
@@ -1610,14 +1722,82 @@
     return '连不上了，可能是我这边的问题，等会儿再试';
   }
 
+  // 只在模型有空间时自动展示。收起不改变用户拖动保存的位置。
+  var placementFrame = 0;
+  function shouldPark(withBubble) {
+    if (document.body.classList.contains('music-page') || compact.matches) return true;
+    var content = document.getElementById('content-inner');
+    if (!content) return false;
+    var bounds = content.getBoundingClientRect();
+    var modelBox = el.root.getBoundingClientRect();
+    var left = withBubble ? modelBox.right - modelBox.width * .86 - 372 : modelBox.left;
+    return bounds.top < modelBox.bottom && bounds.bottom > modelBox.top - 48 &&
+      bounds.left < modelBox.right && bounds.right > left;
+  }
+
+  function updatePlacement() {
+    if (!el.root || drag.on) return;
+    var host = document.getElementById('blog-info');
+    if (host && el.trigger.parentNode !== host) host.prepend(el.trigger);
+    var parked = !(STATE.open && STATE.interacted) && shouldPark(false);
+    if (STATE.open && !STATE.interacted && (parked || shouldPark(true))) closeBubble();
+    var changed = parked !== el.root.classList.contains('is-parked');
+    el.root.classList.toggle('is-parked', parked);
+    el.trigger.hidden = !parked;
+    el.hit.tabIndex = parked ? -1 : 0;
+    document.body.classList.toggle('l2d-on', el.root.classList.contains('is-on') && !parked);
+    if (changed) onVisibility();
+    if (!parked && !STATE.booting && !STATE.ready && !el.root.classList.contains('is-failed') &&
+        !(reduced.matches && el.root.classList.contains('is-on'))) boot();
+  }
+
+  function schedulePlacement() {
+    if (placementFrame) return;
+    placementFrame = requestAnimationFrame(function () {
+      placementFrame = 0;
+      updatePlacement();
+    });
+  }
+
+  function syncViewport() {
+    var view = window.visualViewport;
+    var height = view ? view.height : window.innerHeight;
+    var bottom = view ? Math.max(0, window.innerHeight - height - view.offsetTop) : 0;
+    el.root.style.setProperty('--chat-height', Math.round(height) + 'px');
+    el.root.style.setProperty('--keyboard', Math.round(bottom) + 'px');
+    el.root.classList.toggle('low-space', height < 530);
+  }
+
+  function openInvitation() {
+    if (location.hash !== shareHash) return false;
+    history.replaceState(history.state, '', location.pathname + location.search);
+    boot();
+    drag.justDragged = false;
+    onPoke();
+    return true;
+  }
+
   function schedule() {
-    var isMobile = window.matchMedia('(max-width: 768px)').matches;
-    if (isMobile) {
-      if (!el.root) buildDom();
-      el.trigger.hidden = false;
-      return;
+    buildDom();
+    loadPos();
+    syncViewport();
+    window.addEventListener('scroll', schedulePlacement, { passive: true });
+    window.addEventListener('resize', function () {
+      syncViewport();
+      schedulePlacement();
+    });
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', syncViewport);
+      window.visualViewport.addEventListener('scroll', syncViewport);
     }
-    setTimeout(boot, CFG.delay);
+    window.addEventListener('hashchange', openInvitation);
+    reduced.addEventListener('change', function () {
+      onVisibility();
+      schedulePlacement();
+    });
+    if (openInvitation()) return;
+    if (shouldPark(false)) updatePlacement();
+    else setTimeout(updatePlacement, CFG.delay);
   }
 
   if (document.readyState === 'complete') schedule();
@@ -1627,5 +1807,8 @@
     if (el.root && !el.root.isConnected) {
       document.body.appendChild(el.root);
     }
+    if (!el.root || openInvitation()) return;
+    if (STATE.open) closeBubble();
+    schedulePlacement();
   });
 })();

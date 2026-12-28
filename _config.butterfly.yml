@@ -16,7 +16,7 @@ nav:
   # 是否显示标题
   display_title: true
   # 是否固定导航栏
-  fixed: false
+  fixed: true
 
 menu:
   首页: / || fas fa-home
@@ -1221,8 +1221,6 @@ inject:
   # 动态接口（音乐解析 / 图片床 / 看板娘对话）跑在自建服务器上，主站是 GitHub Pages，
   # 前端必须用绝对地址访问它们。换服务器 IP 时只改下面这一行。
   - <script>window.__BLOG_API_BASE__='https://47.98.233.253';</script> 
-  # 音乐播放器与沉浸页样式
-  - <link rel="stylesheet" href="/css/music.css?v=20261226b">
   # 背景音按钮样式
   - <link rel="stylesheet" href="/css/bg-noise.css?v=20261221a">
   # 背景图预加载：#web_bg 的背景写在 inline style 上，浏览器要解析完样式才发现它，
@@ -1230,16 +1228,18 @@ inject:
   # 所以优先级必须给 low —— 用 high 会跟阻塞渲染的 CSS 抢带宽，反而拖慢首次绘制。
   # 背景图不再 preload：它只是装饰层，preload 会让夜间访客白下 153KB 的白天图（CSS 随后又换成夜间图）。让 CSS 自己按主题取，只下当前用的那张。
   # 侧边栏与全站自定义样式
-  - <link rel="stylesheet" href="/css/custom.css?v=20261221a">
-  # 装饰层样式（星空 / 日光动效 / 星尘涟漪 / 笔尖光标，已合并为一个文件）
-  - <link rel="stylesheet" href="/css/effects.css?v=20261226a">
+  - <link rel="stylesheet" href="/css/custom.css?v=20261227a">
+  # 音乐播放器与沉浸页样式（放在 custom.css 之后，避免 div#page 与导航栏规则反向覆盖）
+  - <link rel="stylesheet" href="/css/music.css?v=20261227b">
+  # 装饰层样式（星空 / 日光动效 / 星尘涟漪 / 笔尖光标 / 全站微动效）
+  - <link rel="stylesheet" href="/css/effects.css?v=20261227a">
   # 侧边栏时间卡片样式（用到 custom.css 里的设计令牌，必须排在它后面）
   - <link rel="stylesheet" href="/css/clock-card.css?v=20261221a">
   # 右下角看板娘（样式；脚本在 bottom 段，首屏后才拉模型）
-  - <link rel="stylesheet" href="/css/live2d.css?v=20261221b">
+  - <link rel="stylesheet" href="/css/live2d.css?v=20261227b">
   bottom:
   # 全局悬浮播放器，/music/ 页面复用同一个实例
-  - <script defer src="/js/music-player.js?v=20261226b"></script>
+  - <script defer src="/js/music-player.js?v=20261227b"></script>
   # 背景音：昼夜两套环境音（网易云音源 + Web Audio 混音）
   - <script defer src="/js/bg-noise.js?v=20261221a"></script>
   # 页面持续打开时，按本地时间自动切换明暗主题
@@ -1255,15 +1255,15 @@ inject:
   # 鼠标点击的星尘涟漪
   - <script defer src="/js/mouse-effect.js?v=20261221a"></script>
   # 全站微动效增强（PJAX/阅读进度条、导航药丸、卡片入场与跟随光晕、暗黑模式水波切屏）
-  - <script defer src="/js/motion.js?v=20261226a"></script>
+  - <script defer src="/js/motion.js?v=20261226c"></script>
   # 页面跳转后把笔尖光标提回来（浏览器会把光标重置成系统箭头）
   - <script defer src="/js/cursor.js?v=20261221a"></script>
   # 农历 / 节气换算（时间卡片依赖它，必须排在 clock-card.js 之前）
   - <script defer src="/js/lunar.js?v=20261221a"></script>
   # 侧边栏时间卡片（读本地时间，每秒刷新；农历/节气按天刷新）
-  - <script defer src="/js/clock-card.js?v=20261221a"></script>
+  - <script defer src="/js/clock-card.js?v=20261227a"></script>
   # 看板娘（自己判断何时加载，这里只是把它挂上去）
-  - <script defer src="/js/live2d.js?v=20261221b"></script>
+  - <script defer src="/js/live2d.js?v=20261227b"></script>
 
 # CDN 设置
 # 除非你知道它们的工作原理，否则不要修改以下设置

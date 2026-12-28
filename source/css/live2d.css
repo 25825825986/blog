@@ -1,6 +1,6 @@
 /* ── 看板娘 ────────────────────────────────────────────────────────────────
    右下角一个 Live2D 小人，点开能说话。
-   她不占版面：容器整块 pointer-events: none，只有人物躯干那一小块热区可点，
+   仅人物热区、聊天入口和展开的对话框接收点击，
    页面照常能划、能点、能选中文字。
    ------------------------------------------------------------------------ */
 
@@ -28,8 +28,7 @@
   pointer-events: none;
 }
 
-/* 模型画布：只对画布做淡入，不把 opacity: 0 挂在 .l2d 上，
-   避免移动端未 boot 前把子元素 .l2d-trigger 一并藏成完全透明。 */
+/* 模型由预览图淡入，聊天入口可以提前使用。 */
 .l2d-canvas {
   position: absolute;
   inset: 0;
@@ -108,7 +107,7 @@
   display: none;
 }
 
-/* 加载失败时收掉进度条，别让它一直转；触发按钮此时会亮出来。
+/* 加载失败时收掉进度条。
    选择器要和上面的 .l2d.is-on:not(.is-ready) 同权重，靠顺序压住它。 */
 .l2d.is-on.is-failed .l2d-bar {
   display: none;
@@ -171,149 +170,197 @@
   outline-offset: -4px;
 }
 
-/* ── 对话框：窗边闲谈 ────────────────────────────────────────────────────
-
-   一页暖纸。顶上是她的头像、名字和此刻时间，中间是对话，底下是输入。
-   她靠左、你靠右，名字小字压在气泡上方；颜色全部走变量，
-   深浅主题只换变量值，不再一层层覆盖。
-   ---------------------------------------------------------------------- */
-
-.l2d-bubble {
-  /* 相对 .l2d 定位，而不是相对视口。
-     .l2d 带 transform，带 transform 的祖先会成为 fixed 子元素的包含块。 */
-  position: absolute;
-  z-index: 2;
-  right: calc(var(--l2d-w) * 0.5);
-  bottom: calc(var(--l2d-h) + 10px);
-  width: 340px;
-  max-width: calc(100vw - 32px);
-  pointer-events: auto;
-
-  /* 从右下角长出来 */
-  transform-origin: 100% 100%;
-  opacity: 0;
-  transform: translate(8px, 14px) scale(0.96);
-  transition: opacity 0.16s ease, transform 0.2s ease;
+/* ── 邀请与对话 ─────────────────────────────────────────── */
+.l2d, .l2d-trigger {
+  --chat-paper: #f8fbff;
+  --chat-line: #31466b1c;
+  --chat-text: #233450;
+  --chat-muted: #5b6c85;
+  --chat-her: #eaf1fb;
+  --chat-me: #dfe9ff;
+  --chat-field: #fff;
+  --chat-accent: #416cb7;
+  --chat-accent-soft: #557ec31c;
+  --chat-landscape: url('/img/background-light.webp');
 }
-
+html[data-theme="dark"] :is(.l2d, .l2d-trigger) {
+  --chat-paper: #171f31;
+  --chat-line: #cfdfff24;
+  --chat-text: #eff5ff;
+  --chat-muted: #b4c2db;
+  --chat-her: #253149;
+  --chat-me: #304979;
+  --chat-field: #1f2940;
+  --chat-accent: #adcaff;
+  --chat-accent-soft: #9cbffa21;
+  --chat-landscape: url('/img/background-dark.webp');
+}
+.l2d button, .l2d-trigger { font-family: inherit; cursor: pointer; }
+.l2d svg { width: 17px; height: 17px; flex: none; }
+.l2d button:focus-visible, .l2d-trigger:focus-visible, .l2d-post:focus-visible {
+  outline: 2px solid var(--chat-accent);
+  outline-offset: 2px;
+}
+.l2d :is(button, input, a) { -webkit-tap-highlight-color: transparent; }
+.l2d-invite, .l2d-trigger {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  border-radius: 30px;
+  border: 1px solid var(--chat-line);
+  color: var(--chat-text);
+  background: var(--chat-paper);
+  box-shadow: 0 4px 16px rgba(14, 38, 81, .14);
+  font-size: 13px;
+  line-height: 1;
+  font-weight: 600;
+  pointer-events: auto;
+  transition: box-shadow .22s ease, transform .22s ease, opacity .18s ease;
+}
+.l2d-invite {
+  position: absolute;
+  bottom: calc(100% + 7px);
+  left: 50%;
+  padding: 9px 15px;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+.l2d-invite::after {
+  content: "";
+  position: absolute;
+  top: calc(100% - 5px);
+  width: 10px;
+  height: 10px;
+  transform: rotate(45deg);
+  background: var(--chat-paper);
+  border: solid var(--chat-line);
+  border-width: 0 1px 1px 0;
+}
+.l2d-invite svg { color: var(--chat-accent); }
+.l2d-invite:hover, .l2d-trigger:hover { box-shadow: 0 5px 24px #4a76bb50; }
+.l2d:is(:hover, :focus-within) .l2d-invite { transform: translate(-50%, -3px); }
+.l2d:not(.is-on) .l2d-invite, .l2d.has-chat .l2d-invite, .l2d.is-dragging .l2d-invite {
+  visibility: hidden;
+  pointer-events: none;
+  opacity: 0;
+}
+.l2d.is-on:not(.is-parked) .l2d-canvas { animation: l2d-arrive .48s cubic-bezier(.18,.78,.28,1) both; }
+@keyframes l2d-arrive {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: none; }
+}
+.l2d.has-chat { z-index: 1001; }
+.l2d-bubble {
+  position: absolute;
+  right: 86%;
+  bottom: 22px;
+  width: 372px;
+  max-width: calc(100vw - 24px);
+  pointer-events: none;
+  transform-origin: right 55%;
+  opacity: 0;
+  transform: translate(12px, 5px) scale(.965);
+  transition: opacity .16s ease, transform .18s ease;
+}
 .l2d-bubble.is-open {
   opacity: 1;
   transform: none;
-  transition: opacity 0.18s ease, transform 0.32s cubic-bezier(0.34, 1.4, 0.64, 1);
+  pointer-events: auto;
+  transition: opacity .2s ease, transform .34s cubic-bezier(.18,.86,.28,1.12);
 }
-
-.l2d-bubble[hidden] {
-  display: none;
+.l2d [hidden], .l2d-trigger[hidden] { display: none; }
+.l2d-bubble::after {
+  content: "";
+  position: absolute;
+  right: -6px;
+  bottom: 40%;
+  width: 13px;
+  height: 13px;
+  transform: rotate(45deg);
+  background: var(--chat-paper);
+  border: solid var(--chat-line);
+  border-width: 1px 1px 0 0;
 }
-
 .l2d-paper {
-  --chat-paper: rgba(252, 250, 246, 0.97);
-  --chat-header: rgba(239, 243, 240, 0.86);
-  --chat-line: rgba(63, 82, 85, 0.12);
-  --chat-text: #293a3c;
-  --chat-muted: #6b7c7c;
-  --chat-her: rgba(232, 239, 235, 0.88);
-  --chat-me: rgba(222, 234, 243, 0.92);
-  --chat-field: rgba(255, 255, 255, 0.74);
-  --chat-accent: #477d7a;
-  --chat-accent-soft: rgba(71, 125, 122, 0.16);
-  --ink: var(--chat-text);
-  --ink-soft: var(--chat-muted);
-
-  position: relative;
   display: flex;
   flex-direction: column;
-  max-height: min(52vh, 380px);
-  border: 1px solid rgba(90, 110, 108, 0.18);
-  border-radius: 16px;
+  color: var(--chat-text);
   background: var(--chat-paper);
-  box-shadow: 0 16px 40px rgba(35, 51, 53, 0.18),
-              0 2px 8px rgba(35, 51, 53, 0.08);
-  -webkit-backdrop-filter: blur(18px) saturate(1.05);
-  backdrop-filter: blur(18px) saturate(1.05);
+  max-height: min(480px, var(--chat-height, 100vh) - 48px);
+  border: 1px solid var(--chat-line);
+  border-radius: 22px;
+  box-shadow: 0 20px 65px #101f3730, 0 4px 15px #101f3712;
   overflow: hidden;
 }
-
-/* 抬头：头像 + 名字/副标题 + 时间 + 收起按钮 */
 .l2d-card-head {
   display: flex;
   align-items: center;
   gap: 10px;
-  flex: 0 0 auto;
-  min-height: 56px;
-  padding: 10px 10px 10px 13px;
-  background: var(--chat-header);
-  border-bottom: 1px solid var(--chat-line);
+  flex: none;
+  padding: 17px 14px 13px 17px;
+  background: linear-gradient(105deg, var(--chat-paper) 4%, transparent 175%),
+    linear-gradient(0deg, var(--chat-paper), transparent 70%), var(--chat-landscape) center 49% / cover;
 }
-
 .l2d-avatar {
-  flex: 0 0 auto;
-  width: 30px;
-  height: 30px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  flex: none;
+  width: 46px;
+  height: 46px;
+  border: 2px solid var(--chat-field);
   border-radius: 50%;
-  background: linear-gradient(145deg, #5b9994, #3f6f6c);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
-  color: #fff;
-  font-size: 14px;
-  font-weight: 700;
-  line-height: 1;
-  user-select: none;
+  background: #c2d8fa url('/live2d/models/feiyu/preview.webp') 46% 10% / 265% auto no-repeat;
+  box-shadow: 0 1px 6px #152c5724;
 }
-
-.l2d-headmeta {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  min-width: 0;
-}
-
-.l2d-who {
-  font-size: 13px;
-  line-height: 1.25;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  color: var(--chat-text);
-}
-
-.l2d-sub {
-  font-size: 10px;
-  line-height: 1.2;
-  letter-spacing: 0.12em;
-  color: var(--chat-muted);
-}
-
-.l2d-clock {
-  margin-left: auto;
-  font-size: 10px;
-  letter-spacing: 0.04em;
-  color: var(--chat-muted);
-  font-variant-numeric: tabular-nums;
-}
-
-.l2d-close {
-  flex: 0 0 auto;
-  width: 26px;
-  height: 26px;
-  display: flex;
-  align-items: center;
+.l2d-headmeta { flex: 1; display: grid; gap: 4px; min-width: 0; line-height: 1.3; }
+.l2d-who { font-size: 16px; letter-spacing: .05em; font-weight: 700; }
+.l2d-sub { color: var(--chat-muted); font-size: 11.5px; }
+.l2d-share, .l2d-close, .l2d-quick button {
+  flex: none;
+  display: inline-flex;
   justify-content: center;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--chat-muted);
-  font-size: 17px;
-  line-height: 1;
-  cursor: pointer;
-  transition: background 0.18s ease, color 0.18s ease;
-}
-
-.l2d-close:hover {
-  background: var(--chat-accent-soft);
+  align-items: center;
+  gap: 5px;
+  border: 1px solid var(--chat-line);
+  background: var(--chat-field);
   color: var(--chat-text);
+  height: 32px;
+  font-size: 12.5px;
+  line-height: 1;
+  border-radius: 18px;
+  padding: 0 11px;
+  transition: color .2s, transform .2s, border-color .2s;
 }
+.l2d-close { width: 32px; padding: 0; }
+.l2d-quick button svg, .l2d-share svg { color: var(--chat-accent); width: 15px; height: 15px; }
+.l2d :is(.l2d-close, .l2d-share, .l2d-quick button):hover {
+  color: var(--chat-accent);
+  border-color: currentColor;
+  transform: translateY(-1px);
+}
+.l2d-quick { padding: 8px 16px 0; display: flex; gap: 7px; flex-wrap: wrap; }
+.l2d-quick button { flex: 1; white-space: nowrap; padding: 0 6px; }
+.l2d-quick button:disabled { opacity: .55; cursor: wait; }
+.l2d-notice { padding: 6px 18px; font-size: 12.5px; line-height: 1.55; color: var(--chat-accent); }
+.l2d-notice input { width: 100%; color: inherit; background: var(--chat-field); border: 1px solid var(--chat-line); padding: 6px; }
+.l2d-log .l2d-post {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 14px;
+  border: 1px solid var(--chat-line);
+  border-radius: 12px;
+  color: var(--chat-accent);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.55;
+  background: var(--chat-field);
+  overflow-wrap: anywhere;
+}
+.l2d-log .l2d-post:focus-visible { outline-offset: -2px; }
+.l2d-post:hover { border-color: currentColor; }
+.l2d-post, .l2d-msg { animation: l2d-line .26s cubic-bezier(.2,.64,.26,1) both; flex: none; }
+@keyframes l2d-line { from { opacity: 0; transform: translateY(7px); } }
 
 /* 消息流 */
 .l2d-log {
@@ -322,7 +369,7 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding: 14px 14px 12px;
+  padding: 9px 16px 10px;
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
@@ -358,22 +405,12 @@
   align-items: flex-end;
 }
 
-.l2d-msg::before {
-  font-size: 10px;
-  line-height: 1.2;
-  letter-spacing: 0.08em;
-  color: var(--chat-muted);
-}
-
-.l2d-msg.is-her::before { content: '风月'; }
-.l2d-msg.is-me::before { content: '你'; }
-
 .l2d-say {
   padding: 9px 12px;
   border-radius: 4px 14px 14px 14px;
   background: var(--chat-her);
   color: var(--chat-text);
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.72;
   text-align: left;
   word-break: break-word;
@@ -456,144 +493,75 @@
 
 .l2d-say li { margin: 0.12em 0; }
 
-/* 输入行 */
+/* 输入区 */
 .l2d-form {
-  flex: 0 0 auto;
+  flex: none;
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin: 0;
-  padding: 10px 12px 12px;
-  border-top: 1px solid var(--chat-line);
-}
-
-.l2d-input {
-  flex: 1 1 auto;
-  min-width: 0;
-  min-height: 38px;
-  box-sizing: border-box;
-  padding: 8px 13px;
+  gap: 6px;
+  margin: 13px 16px 16px;
+  padding: 5px 5px 5px 13px;
+  background: var(--chat-field);
   border: 1px solid var(--chat-line);
-  border-radius: 12px;
-  background: var(--chat-field);
-  color: var(--chat-text);
-  font-size: 13px;
-  line-height: 1.4;
-  outline: none;
-  transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+  border-radius: 16px;
+  transition: border-color .18s ease, box-shadow .18s ease;
 }
-
-.l2d-input::placeholder {
-  color: var(--chat-muted);
-  opacity: 0.8;
-}
-
-.l2d-input:focus {
+.l2d-form:focus-within {
   border-color: var(--chat-accent);
-  background: var(--chat-field);
   box-shadow: 0 0 0 3px var(--chat-accent-soft);
 }
-
-.l2d-send {
-  flex: 0 0 auto;
-  width: 38px;
-  height: 38px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+.l2d-input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
   border: 0;
+  background: transparent;
+  color: var(--chat-text);
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 1.5;
+  outline: none;
+}
+.l2d-input::placeholder { color: var(--chat-muted); }
+.l2d-send {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  padding: 0;
   border-radius: 12px;
-  background: var(--chat-accent);
+  background: #416cb7;
   color: #fff;
-  cursor: pointer;
-  transition: filter 0.18s ease, transform 0.15s ease;
+  transition: filter .18s ease, transform .15s ease;
 }
+.l2d-send svg { width: 20px; height: 20px; }
+.l2d-send:hover { filter: brightness(1.1); }
+.l2d-send:active { transform: scale(.94); }
+.l2d-send:disabled { opacity: .45; cursor: wait; }
 
-.l2d-send svg {
-  display: block;
-  width: 16px;
-  height: 16px;
-}
-
-.l2d-send:hover { filter: brightness(1.08); }
-.l2d-send:active { transform: scale(0.94); }
-.l2d-send:disabled { opacity: 0.45; cursor: default; transform: none; }
-.l2d-send:focus-visible,
-.l2d-close:focus-visible {
-  outline: 2px solid var(--chat-accent);
-  outline-offset: 2px;
-}
-
-/* 收起时的入口：一个很小的圆点，不打扰 */
+/* 留白不足时只在站名旁显示头像，不在正文上悬浮。 */
+.l2d.is-parked > :not(.l2d-trigger) { visibility: hidden; pointer-events: none; }
 .l2d-trigger {
   position: fixed;
-  right: 18px;
-  bottom: 18px;
-  width: 40px;
-  height: 40px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 0;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.92);
-  box-shadow: 0 4px 16px rgba(30, 44, 66, 0.18);
-  color: var(--btn-bg, #49b1f5);
-  font-size: 15px;
-  cursor: pointer;
-  pointer-events: auto;
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  right: 16px;
+  bottom: 16px;
+  padding: 3px 10px 3px 3px;
+  font-size: 12px;
 }
-
-.l2d-trigger:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 6px 20px rgba(30, 44, 66, 0.24);
+.l2d-trigger .l2d-avatar { width: 26px; height: 26px; border-width: 0; }
+#nav #blog-info .l2d-trigger {
+  position: static;
+  order: 1;
+  margin-left: 12px;
+  flex: none;
+  box-shadow: none;
 }
-
-/* display: flex 会盖掉 [hidden] 的 display: none，必须显式写一条 */
-.l2d-trigger[hidden] {
-  display: none;
-}
-
-/* ── 深色 ─────────────────────────────────────────────────────────────── */
-
-html[data-theme="dark"] .l2d-paper,
-.dark .l2d-paper {
-  --chat-paper: rgba(35, 41, 44, 0.97);
-  --chat-header: rgba(52, 64, 64, 0.86);
-  --chat-line: rgba(220, 232, 228, 0.13);
-  --chat-text: #edf1ed;
-  --chat-muted: #a9b8b4;
-  --chat-her: rgba(96, 116, 109, 0.34);
-  --chat-me: rgba(95, 114, 130, 0.38);
-  --chat-field: rgba(255, 255, 255, 0.06);
-  --chat-accent: #5b9791;
-  --chat-accent-soft: rgba(91, 151, 145, 0.24);
-  border-color: rgba(235, 243, 240, 0.14);
-  background: var(--chat-paper);
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45),
-              0 2px 8px rgba(0, 0, 0, 0.22);
-}
-
-html[data-theme="dark"] .l2d-avatar,
-.dark .l2d-avatar {
-  background: linear-gradient(145deg, #5c9a94, #3f6c69);
-}
-
-html[data-theme="dark"] .l2d-log::-webkit-scrollbar-thumb,
-.dark .l2d-log::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.16);
-}
-
-html[data-theme="dark"] .l2d-say code,
-.dark .l2d-say code {
-  background: rgba(255, 255, 255, 0.12);
-}
-
-html[data-theme="dark"] .l2d-trigger,
-.dark .l2d-trigger {
-  background: rgba(38, 46, 60, 0.94);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+#nav #blog-info .l2d-label { color: var(--chat-text); text-shadow: none; }
+@media (min-width: 769px) and (max-width: 1210px), (max-width: 374px) {
+  .l2d-trigger .l2d-label { display: none; }
+  .l2d-trigger { padding: 3px; }
 }
 
 /* ── 给小人让位 ────────────────────────────────────────────────────────── */
@@ -606,64 +574,66 @@ body.l2d-on #rightside {
   transition: bottom 0.4s ease;
 }
 
-/* ── 移动端 ───────────────────────────────────────────────────────────── */
-
-@media (max-width: 768px) {
-  :root {
-    --l2d-w: 200px;
-    --l2d-h: 280px;
+/* 手机聊天窗靠近输入区域，人物从窗沿探头。键盘弹出时把高度留给消息。 */
+@media (max-width: 768px), (max-height: 480px) {
+  .l2d {
+    transform: none !important;
+    width: min(100vw, 410px);
+    height: auto;
+    bottom: var(--keyboard, 0px);
   }
-
-  .l2d-hit {
-    width: 112px;
-    height: calc(100% - 72px);
+  .l2d-canvas {
+    inset: auto 0 calc(100% - 134px) auto;
+    width: 182px;
+    height: 260px;
   }
-
   .l2d-head {
+    top: auto;
+    left: auto;
+    right: 54px;
+    bottom: calc(100% + 62px);
+    height: 58px;
     width: 76px;
-    height: 72px;
-    border-radius: 38px 38px 26px 26px;
+    transform: none;
   }
-
-  /* 手机上纸贴着右边缘铺满 */
+  .l2d-hit {
+    left: auto;
+    bottom: 100%;
+    right: 44px;
+    height: 62px;
+    width: 96px;
+    transform: none;
+  }
+  .l2d .l2d-hit, .l2d .l2d-head { cursor: pointer !important; touch-action: manipulation; }
   .l2d-bubble {
-    right: 12px;
-    bottom: calc(var(--l2d-h) + 8px);
-    width: calc(100vw - 24px);
-    max-width: 360px;
+    position: relative;
+    right: auto;
+    bottom: auto;
+    width: auto;
+    transform-origin: center bottom;
+    margin: 0 12px max(12px, env(safe-area-inset-bottom));
   }
-
-  .l2d-paper {
-    max-height: min(56vh, 360px);
-  }
-
-  .l2d-say {
-    font-size: 12.5px;
-  }
-
-  /* 16px 防 iOS 聚焦时自动放大页面 */
-  .l2d-input {
-    font-size: 16px;
-  }
-
-  body.l2d-on #rightside {
-    bottom: calc(var(--l2d-h) + 12px);
-  }
+  .l2d-bubble::after, .l2d .l2d-bar, .l2d-invite { display: none !important; }
+  .l2d-paper { max-height: min(450px, var(--chat-height, 100vh) - 174px); }
+  .l2d.low-space :is(.l2d-head, .l2d-hit, .l2d-canvas) { visibility: hidden; }
+  .l2d.low-space .l2d-paper { max-height: calc(var(--chat-height, 100vh) - 36px); }
+  .l2d.low-space .l2d-card-head { padding-block: 6px; }
+  .l2d.low-space .l2d-card-head .l2d-avatar { width: 34px; height: 34px; }
+  .l2d.low-space .l2d-form { margin-block: 8px; }
+  .l2d.low-space .l2d-quick { padding-top: 2px; }
+  .l2d.low-space .l2d-log { padding-block: 4px; }
+  .l2d-input { font-size: 16px; }
+  body.l2d-on #rightside { bottom: 16px; }
+}
+@media (max-width: 365px) {
+  .l2d-card-head { gap: 6px; padding-inline: 12px; }
+  .l2d-quick { padding-inline: 10px; gap: 4px; }
+  .l2d-quick button { padding-inline: 4px; gap: 3px; font-size: 12px; }
+  .l2d-form { margin-inline: 10px; }
 }
 
-/* ── 减少动态效果 ─────────────────────────────────────────────────────── */
-
 @media (prefers-reduced-motion: reduce) {
-  .l2d-canvas,
-  .l2d-bubble,
-  .l2d-trigger,
-  .l2d-send {
-    transition: none;
-  }
-
-  .l2d-bar i,
-  .l2d-thinking i,
-  .l2d-acts span {
-    animation: none;
-  }
+  .l2d *, .l2d-trigger { transition: none !important; animation: none !important; }
+  .l2d .l2d-bar, .l2d .l2d-canvas canvas { display: none !important; }
+  .l2d.is-ready .l2d-preview { opacity: 1; }
 }

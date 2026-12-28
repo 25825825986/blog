@@ -24,7 +24,9 @@ top:
     html: |
       <div class="clock-card">
         <div class="clock-card__time">
-          <span class="clock-card__hm" id="clock-hm">--:--</span>
+          <span id="clock-hour">--</span>
+          <span class="clock-card__colon">:</span>
+          <span id="clock-minute">--</span>
           <span class="clock-card__colon">:</span>
           <span class="clock-card__sec" id="clock-sec">--</span>
         </div>
