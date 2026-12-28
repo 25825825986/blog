@@ -27,7 +27,7 @@
     if (img.getAttribute('src') !== proxied) img.src = proxied;
   }
   /* 播放进度记忆：记住「哪首歌 + 听到第几秒」，刷新或下次进站接着听。
-     只存歌名/歌手/秒数，不存播放地址——网易云的地址带时效签名，几十分钟就失效，
+     只存曲目标识、歌名、歌手和进度，不存播放地址——网易云的地址带时效签名，几十分钟就失效，
      下次进来必须重新向服务端要一份新的。 */
   var STATE_KEY = 'music-last-state';
   var STATE_TTL = 60 * 864e5;   /* 超过 60 天的记录直接丢弃 */
@@ -75,7 +75,8 @@
     next: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg>',
     seq: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h12M4 12h12M4 17h8M17 9l3 3-3 3"/></svg>',
     shuffle: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>',
-    least: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4L12 2Zm7 15 .7 1.8L21.5 19l-1.8.7L19 21.5l-.7-1.8-1.8-.7 1.8-.7L19 17Z"/></svg>'
+    least: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4L12 2Zm7 15 .7 1.8L21.5 19l-1.8.7L19 21.5l-.7-1.8-1.8-.7 1.8-.7L19 17Z"/></svg>',
+    one: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 2l4 4-4 4V7H7a3 3 0 0 0-3 3v1H2v-1a5 5 0 0 1 5-5h10V2ZM7 22l-4-4 4-4v3h10a3 3 0 0 0 3-3v-1h2v1a5 5 0 0 1-5 5H7v3Zm5.4-13.4h1.9V15h-1.7v-4.2l-1.2.4-.4-1.3 1.4-.6Z"/></svg>'
   };
   var MODE_KEY = 'music-play-mode';
   var COUNT_KEY = 'music-play-counts';
@@ -89,7 +90,8 @@
   var MODES = [
     { id: 'seq', label: '顺序播放', short: '顺序', icon: ICONS.seq },
     { id: 'shuffle', label: '随机播放', short: '随机', icon: ICONS.shuffle },
-    { id: 'least', label: '少听优先', short: '少听', icon: ICONS.least }
+    { id: 'least', label: '少听优先', short: '少听', icon: ICONS.least },
+    { id: 'one', label: '单曲循环', short: '单曲', icon: ICONS.one }
   ];
 
   var dock, coverBtn, coverImg, titleEl, artistEl, playBtn, barEl;
@@ -100,22 +102,26 @@
   var durations = Object.create(null), durationRequest = null;
   var index = 0;
   var failCount = 0;
-  var refreshingUrl = false;   /* 过期地址正在刷新，防止 error 递归 */
+  var recovery = null, lastPosition = 0, wantPlay = false;
   var loading = false;
   var dragging = false;
   var moved = false;
   var start = { x: 0, y: 0, left: 0, top: 0 };
   var pendingSeek = 0;   /* 下次 load 之后要跳到的秒数（续播用） */
-  var currentKey = '';   /* 当前播放曲目的「歌名|歌手」，与列表下标解耦 */
-  var playMode = 'seq';         /* seq / shuffle / least，一个按钮循环切 */
+  var currentKey = '';   /* 优先识别网易云曲目 ID，兼容没有 ID 的备用源 */
+  var playMode = 'seq';         /* seq / shuffle / least / one，一个按钮循环切 */
   var playOrder = [];           /* 非顺序模式下的播放次序，存 playlist 下标 */
   var countedForLoad = false;   /* 暂停后继续也会触发 play，同一次 load 只记一次 */
   var lastSaveAt = 0;    /* 上次落盘时间，用来给 timeupdate 节流 */
 
   /* ---------------------------------------------------------- 进度记忆 */
 
+  function trackLabel(item) {
+    return (item.title || item.name || '') + '|' + (item.author || item.artist || '');
+  }
+
   function trackKey(item) {
-    return (item.title || '') + '|' + (item.author || '');
+    return item.songId ? 'netease:' + item.songId : trackLabel(item);
   }
 
   /* ── 播放模式 ────────────────────────────────────────────────────
@@ -160,7 +166,7 @@
       var counts = readCounts();
       var groups = {};
       arr.forEach(function (i) {
-        var c = counts[trackKey(playlist[i])] || 0;
+        var c = counts[trackLabel(playlist[i])] || 0;
         (groups[c] = groups[c] || []).push(i);
       });
       arr = [];
@@ -196,7 +202,7 @@
     }
   }
 
-  function setPlayMode(m) {
+  function setPlayMode(m, silent) {
     var ok = false;
     for (var i = 0; i < MODES.length; i++) if (MODES[i].id === m) ok = true;
     if (!ok) return;
@@ -204,6 +210,11 @@
     try { localStorage.setItem(MODE_KEY, m); } catch (e) {}
     rebuildOrder();
     syncModeButtons();
+    if (npEl && npOpen) npSyncPlayIcon();
+    if (!silent) {
+      var info = modeInfo();
+      toast('播放模式：' + info.label + (m === 'one' ? '，播完自动重播这首' : ''));
+    }
   }
 
   function cyclePlayMode() {
@@ -214,7 +225,7 @@
 
   function stepByOrder(delta) {
     if (!playlist.length) return;
-    if (playMode === 'seq') { load(index + delta, true); return; }
+    if (playMode === 'seq' || playMode === 'one') { load(index + delta, true); return; }
     if (playOrder.length !== playlist.length) rebuildOrder();
     var pos = index >= 0 ? playOrder.indexOf(index) : -1;
     if (pos < 0) pos = delta > 0 ? -1 : 0;
@@ -273,7 +284,7 @@
 
     var item = playlist[index] || {};
     var dur = isFinite(audio.duration) ? audio.duration : 0;
-    var t = audio.currentTime || 0;
+    var t = pendingSeek || audio.currentTime || (audio.error ? lastPosition : 0);
     /* 已经听到结尾的别再记，否则下次一进来就「续播」到最后一秒 */
     if (dur && t > dur - 2) t = 0;
 
@@ -290,15 +301,16 @@
 
   function findSavedIndex(v) {
     if (!v || !playlist.length) return -1;
-    /* 先按「歌名 + 歌手」找：歌单增删后下标会漂，只认下标容易续到别的歌 */
+    /* 旧记录只有歌名和歌手，重名时无法确认版本，放弃这次续播。 */
     if (v.key) {
+      var found = -1;
       for (var i = 0; i < playlist.length; i++) {
-        if (trackKey(playlist[i]) === v.key) return i;
+        if (trackKey(playlist[i]) !== v.key && trackLabel(playlist[i]) !== v.key) continue;
+        if (found >= 0) return -1;
+        found = i;
       }
+      return found;
     }
-    /* 歌名对不上，说明这首已经从歌单里删了。这时不要拿旧下标硬凑，
-       否则会把「别的歌」续播到上次那首的秒数上，听起来就是莫名其妙跳了一段。 */
-    if (v.key) return -1;
 
     /* 没有 key 的旧记录才退到下标 */
     if (typeof v.index === 'number' && v.index >= 0 && v.index < playlist.length) {
@@ -352,15 +364,7 @@
       loadPlaylist();
       return;
     }
-    var t = pendingSeek;
-    if (!t) {
-      load(index || 0, true);
-      return;
-    }
-    load(index, false, t);
-    audio.play().catch(function (err) {
-      console.warn('[music] 续播被拦截', err);
-    });
+    load(index, true, pendingSeek);
   }
 
   /* 音乐页「播放全部」按钮：有待续播进度时改成「继续播放」 */
@@ -424,6 +428,7 @@
 
     /* 先把旧歌单听到哪记下来，再清空——顺序反了会存成空记录 */
     saveState(true);
+    cancelRecovery();
 
     var hasTrack = !!(audio && audio.src);
     /* 记住当前这首是谁：切回它所在的歌单时，把高亮落回它身上 */
@@ -434,8 +439,16 @@
 
     playlist = [];
     /* -1：当前曲目不在这个列表里，避免 next/prev 按下标取到别的歌 */
-    if (hasTrack) index = -1;
-    pendingSeek = 0;
+    index = hasTrack ? -1 : 0;
+    if (!hasTrack) {
+      currentKey = '';
+      pendingSeek = 0;
+      titleEl.textContent = '未在播放';
+      artistEl.textContent = '正在载入歌单…';
+      coverBtn.classList.remove('has-cover');
+      updateProgress();
+      syncPlayAllLabel();
+    }
     failCount = 0;
     loading = true;   /* 先置位，空列表才不会闪一下「加载失败」 */
 
@@ -443,7 +456,7 @@
     renderTabs();
     renderRows();
 
-    loadPlaylist(true).then(function (list) {
+    loadPlaylist(hasTrack).then(function (list) {
       if (!list || !list.length) return;
       if (hasTrack) {
         if (curKey) {
@@ -451,15 +464,12 @@
             if (trackKey(playlist[k]) === curKey) { index = k; highlightRow(); break; }
           }
         }
-      } else {
-        /* 播放器本来是空的，才让它落到这个歌单的上次进度；
-           正在放歌时保持原样，不打断 */
-        applySavedState();
       }
     });
   }
 
   function bootstrap() {
+    loading = true;   /* 音乐页展开时等歌单发现完成，避免先请求一遍默认歌单 */
     discoverPlaylists().then(function (list) {
       if (list && list.length) PLAYLISTS = list;
       applySavedPl();
@@ -472,6 +482,22 @@
   function isMusicPage() {
     var p = location.pathname.replace(/\/+$/, '');
     return MUSIC_PATHS.indexOf(p) !== -1;
+  }
+
+  var toastEl = null, toastTimer = 0;
+  function toast(text) {
+    if (!text) return;
+    if (!toastEl) {
+      toastEl = document.createElement('div');
+      toastEl.className = 'music-toast';
+      toastEl.setAttribute('role', 'status');
+      toastEl.setAttribute('aria-live', 'polite');
+      document.body.appendChild(toastEl);
+    }
+    toastEl.textContent = text;
+    toastEl.classList.add('is-on');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.classList.remove('is-on'); }, 1900);
   }
 
   function build() {
@@ -557,15 +583,50 @@
     if (open && !playlist.length && !loading) loadPlaylist();
   }
 
-  function load(i, autoplay, resumeAt) {
+  function cancelRecovery() {
+    if (!recovery) return;
+    clearTimeout(recovery.timer);
+    recovery = null;
+    syncPlaybackButton();
+  }
+
+  function syncPlaybackButton() {
+    var active = !audio.paused || !!recovery;
+    playBtn.innerHTML = active ? ICONS.pause : ICONS.play;
+    playBtn.setAttribute('aria-label', active ? '暂停' : '播放');
+    syncStagePlayButton(active);
+    if (npOpen) npSyncPlayIcon();
+  }
+
+  function pauseCurrent() {
+    wantPlay = false;
+    cancelRecovery();
+    audio.pause();
+  }
+
+  function playCurrent() {
+    cancelRecovery();
+    wantPlay = true;
+    if (audio.error) {
+      pendingSeek = pendingSeek || audio.currentTime || lastPosition;
+      audio.load();
+    }
+    if (lyric.failed) loadLyric(lyric.key);
+    audio.play().catch(function (err) { console.warn('[music] 播放失败', err); });
+  }
+
+  function load(i, autoplay, resumeAt, retry) {
     if (!playlist.length) return;
+    cancelRecovery();
+    wantPlay = autoplay;
     index = ((i % playlist.length) + playlist.length) % playlist.length;
     var item = playlist[index];
     currentKey = trackKey(item);
-    countedForLoad = false;
+    if (!retry) countedForLoad = false;
     npPlayingItem = item; npPlayingListName = currentPl().name || "";
-    /* 只有「续播」这一条路径会带 resumeAt；点歌、上一首、下一首一律从头放 */
+    /* 续播和同曲重试带 resumeAt；点歌、上一首、下一首一律从头放 */
     pendingSeek = (typeof resumeAt === 'number' && resumeAt > 0) ? resumeAt : 0;
+    lastPosition = pendingSeek;
     audio.src = item.url;
     titleEl.textContent = item.title || '未知曲目';
     artistEl.textContent = item.author || '';
@@ -582,11 +643,7 @@
     updateProgress();
     syncPlayAllLabel();
     if (npOpen) npSync();
-    if (autoplay) {
-      audio.play().catch(function () {
-        console.warn('[music] 自动播放被拦截');
-      });
-    }
+    if (autoplay) playCurrent();
   }
 
   function next() { stepByOrder(1); }
@@ -596,13 +653,8 @@
     /* 已经在放歌时，播放键只管暂停/继续，跟列表是否为空无关
        （切歌单的瞬间列表会短暂为空，但当前这首还在放） */
     if (audio && audio.src) {
-      if (audio.paused) {
-        audio.play().catch(function (err) {
-          console.warn('[music] 播放失败', err);
-        });
-      } else {
-        audio.pause();
-      }
+      if (audio.paused && !recovery) playCurrent();
+      else pauseCurrent();
       return;
     }
     if (!playlist.length) {
@@ -632,12 +684,12 @@
           return true;
         }
         if (what === 'pause') {
-          audio.pause();
+          pauseCurrent();
           return true;
         }
         if (what === 'play') {
           if (audio.src) {
-            audio.play().catch(function () {});
+            playCurrent();
             return true;
           }
           if (!playlist.length) {
@@ -655,19 +707,18 @@
     };
     var savedMode = 'seq';
     try { savedMode = localStorage.getItem(MODE_KEY) || 'seq'; } catch (e) {}
-    setPlayMode(savedMode);
+    setPlayMode(savedMode, true);
 
+    audio.addEventListener('playing', function () { failCount = 0; });
     audio.addEventListener('play', function () {
-      failCount = 0;
-      if (!countedForLoad) { bumpCount(currentKey); countedForLoad = true; }
+      if (!countedForLoad && npPlayingItem) { bumpCount(trackLabel(npPlayingItem)); countedForLoad = true; }
       dock.classList.add('playing');
       document.body.classList.add('mp-is-playing');
       if (!corsDropped && initSpectrum()) npWakeAudio();
       syncLyricVisible();
-      playBtn.innerHTML = ICONS.pause;
-      playBtn.setAttribute('aria-label', '暂停');
+      syncPlaybackButton();
       highlightRow();
-      if (npOpen) { npSyncPlayIcon(); resumeLyricFollow(); }
+      if (npOpen) resumeLyricFollow();
       syncProgressLoop();
       syncNpLoops();
       syncWaveLoop();
@@ -677,17 +728,16 @@
       dock.classList.remove('playing');
       document.body.classList.remove('mp-is-playing');
       syncLyricVisible();
-      playBtn.innerHTML = ICONS.play;
-      playBtn.setAttribute('aria-label', '播放');
+      syncPlaybackButton();
       highlightRow();
       saveState(true);
-      if (npOpen) npSyncPlayIcon();
       syncProgressLoop();
       syncNpLoops();
       syncWaveLoop();
     });
 
     audio.addEventListener('timeupdate', function () {
+      if (!audio.error && !pendingSeek && audio.readyState >= 1) lastPosition = audio.currentTime;
       updateProgress();
       /* 歌词不挂在这里。timeupdate 只有 4Hz，最多滞后 250ms，
          快歌里字幕会明显慢半拍。改成 rAF 驱动，见 progressLoop。 */
@@ -723,14 +773,24 @@
 
     /* 拖动进度条、暂停、关页面，都立刻记一次，别等下一个 4 秒 */
     audio.addEventListener('seeked', function () {
+      updateProgress();
       saveState(true);
       syncLyric(audio.currentTime, true);
       if (npOpen) resumeLyricFollow();
     });
 
-    audio.addEventListener('ended', next);
+    audio.addEventListener('ended', function () {
+      if (playMode === 'one') {
+        try { audio.currentTime = 0; } catch (e) {}
+        audio.play().catch(function () {});
+        return;
+      }
+      next();
+    });
 
     audio.addEventListener('error', function () {
+      if (!wantPlay || recovery || !audio.error) return;
+      var position = pendingSeek || audio.currentTime || lastPosition;
       /* 带了 crossOrigin 但源没回 CORS 头，浏览器会当成加载失败（code 4）。
          仅在尚未绑定 Web Audio MediaElementSource 时去掉再试——绑定后再去
          crossOrigin 会触发规范静音，反而变成“正在放但没声音”。只试一次。 */
@@ -738,6 +798,7 @@
           audio.error.code === 4) {
         corsDropped = true;
         var retry = audio.src;
+        pendingSeek = position;
         audio.crossOrigin = null;
         audio.src = retry;
         audio.play().catch(function () {});
@@ -746,36 +807,32 @@
       /* 网易云的播放地址带时效签名（约 20 分钟），而且整个歌单是同一时刻
          生成的。歌单在前端一直复用，听久了后面的歌就集体过期，CDN 回 403，
          浏览器报 error code 4——表现就是「每次循环都跳过同样的几首」。
-         这里不直接跳歌：先重新拉一次歌单拿新鲜地址，按「歌名|歌手」找回
-         当前这首重播。只有刷新也救不回来（真下架 / 无版权）才跳下一首。 */
-      if (refreshingUrl) return;
-      var failedKey = currentKey;
-      var failedSrc = audio.src;
-      refreshingUrl = true;
+         只更新当前队列中能唯一匹配的地址，保持队列顺序和播放位置。 */
+      if (!playlist[index] || trackKey(playlist[index]) !== currentKey) return;
+      var job = recovery = { timer: 0 };
+      var failedSrc = playlist[index].url;
       audio.pause();
-      loadPlaylist(true).then(function (list) {
-        if (!list || !list.length) throw new Error('刷新歌单为空');
-        var fresh = -1;
-        for (var i = 0; i < playlist.length; i++) {
-          if (trackKey(playlist[i]) === failedKey) { fresh = i; break; }
-        }
-        /* 这首已从歌单里没了，或者新地址跟旧的一样（服务端缓存命中旧签名），
-           那就没救了，走原来的跳歌逻辑。 */
-        if (fresh < 0 || playlist[fresh].url === failedSrc) {
-          throw new Error('无新鲜地址');
-        }
-        console.warn('[music] 播放地址过期，已换新地址重播：' + failedKey);
+      syncPlaybackButton();
+      if (++failCount > 5) {
         failCount = 0;
-        load(fresh, true);
-        refreshingUrl = false;
+        pauseCurrent();
+        toast('连续多次播放失败，已暂停');
+        return;
+      }
+      fetchPlaylistFrom(0, currentPl().id).then(function (list) {
+        if (job !== recovery) return;
+        var urls = new Map();
+        list.forEach(function (item) {
+          if (!item || !item.url) return;
+          var key = trackKey(item);
+          urls.set(key, urls.has(key) ? '' : item.url);
+        });
+        playlist.forEach(function (item) { item.url = urls.get(trackKey(item)) || item.url; });
+        if (playlist[index].url === failedSrc) throw new Error('无新鲜地址');
+        load(index, true, position, true);
       }).catch(function () {
-        refreshingUrl = false;
-        failCount += 1;
-        if (failCount > 5) {
-          console.warn('[music] 连续多首无法播放，先停下');
-          return;
-        }
-        setTimeout(next, 320);
+        if (job !== recovery) return;
+        job.timer = setTimeout(function () { if (job === recovery) next(); }, 320);
       });
     });
   }
@@ -1140,26 +1197,36 @@
       syncLyric(pendingSeek, true);
       return;
     }
-    lyric = { key: id, lines: [], trans: [], pure: !id, ready: !id };
+    var request = lyric = { key: id, lines: [], trans: [], pure: false, ready: !id };
     lyricIdx = -2;
     paintLyric(false);
+    if (npOpen) npTick();
     if (!id) return;
 
     fetchLyric(0, id).then(function (d) {
-      if (lyric.key !== id) return;
+      if (request !== lyric) return;
+      if (!d || typeof d.lrc !== 'string') throw new Error('歌词格式异常');
       var main = splitCredits(parseLrc(d && d.lrc));
       lyric.lines = mergeTinyLines(main.lines);
       lyric.trans = parseLrc(d && d.tlyric);
-      lyric.pure = looksPure(main.lines);
+      lyric.pure = main.lines.length > 0 && looksPure(main.lines);
       lyric.ready = true;
-      if (lyric.pure) paintLyric(false);
+      if (!lyric.lines.length || lyric.pure) paintLyric(false);
       else syncLyric(currentPosition(), true);
+      if (npOpen) npTick();
     }).catch(function () {
-      if (lyric.key !== id) return;
+      if (request !== lyric) return;
       lyric.failed = true;
       lyric.ready = true;
       paintLyric(false);
+      if (npOpen) npTick();
     });
+  }
+
+  function lyricStatus() {
+    if (!lyric.ready) return '正在载入歌词';
+    if (lyric.failed) return '暂时没取到歌词';
+    return lyric.pure ? '纯音乐' : '暂无歌词';
   }
 
   // 同一首歌只在换句时更新文字。拖动进度、跳句和前奏结束时直接定位。
@@ -1208,7 +1275,7 @@
     if (!lyricText) return;
     var i = Math.max(0, lyricIdx);
     var line = !lyric.pure && lyric.lines[i], next = lyric.lines[i + 1];
-    var current = line ? line.text : lyric.failed ? '暂无歌词' : lyric.pure ? '纯音乐' : '';
+    var current = line ? line.text : audio && audio.src ? lyricStatus() : '';
     var hint = line ? transAt(line.t) || (next && next.text) : '';
     var pending = !!line && lyricIdx < 0;
     var changed = lyricText.textContent !== current;
@@ -1262,16 +1329,16 @@
     }
   }
 
-  /* 换句与沉浸页进度条靠这个循环推。仅在播放中或沉浸页打开且页面可见时运行，
-     空闲或切后台时停帧，不在未放歌的普通页面常驻空转。 */
+  /* 只在可见且播放时逐帧刷新。暂停后按事件重画。 */
   var progressRaf = 0;
 
   function shouldRunProgress() {
     if (document.hidden) return false;
-    return !!((audio && !audio.paused) || npOpen);
+    return !!(audio && !audio.paused);
   }
 
   function syncProgressLoop() {
+    if (!document.hidden && audio && audio.src && audio.paused) updateProgress();
     if (shouldRunProgress()) {
       if (!progressRaf) progressRaf = requestAnimationFrame(progressLoop);
     } else if (progressRaf) {
@@ -1549,9 +1616,6 @@
       if (!btn) return;
       var act = btn.getAttribute('data-act');
       if (act === 'play') {
-        if (!playlist.length) { loadPlaylist(); return; }
-        if (pendingSeek > 0 && !audio.src) { resume(); return; }
-        if (!audio.src) { load(index || 0, true); return; }
         togglePlay();
       } else if (act === 'prev') {
         prev();
@@ -1692,13 +1756,17 @@
     highlightRow();
   }
 
-  function highlightRow() {
-    var playing = !!(audio && !audio.paused && audio.src);
+  function syncStagePlayButton(playing) {
     var stagePlay = pageEl && pageEl.querySelector('.mp-play-btn');
     if (stagePlay) {
       stagePlay.innerHTML = playing ? ICONS.pause : ICONS.play;
       stagePlay.setAttribute('aria-label', playing ? '暂停' : '播放');
     }
+  }
+
+  function highlightRow() {
+    var playing = !!(audio && !audio.paused && audio.src);
+    syncStagePlayButton(playing || !!recovery);
     if (!rowsEl) return;
     var rows = rowsEl.querySelectorAll('.mp-row');
     for (var i = 0; i < rows.length; i++) {
@@ -1719,6 +1787,10 @@
   function updateProgress() {
     var dur = currentDuration();
     var cur = currentPosition();
+    if (audio && audio.paused && audio.src && !document.hidden) {
+      syncLyric(cur);
+      if (npOpen) npTick();
+    }
     var pct = dur ? Math.min(100, (cur / dur) * 100) : 0;
     if (barEl) barEl.style.width = pct + '%';
     if (timelineFill) timelineFill.style.width = pct + '%';
@@ -2028,6 +2100,7 @@
       npWakeAudio();
       if (audio.readyState < 1) pendingSeek = Number(line.dataset.time);
       else audio.currentTime = Number(line.dataset.time);
+      playCurrent();
       resumeLyricFollow();
     });
     npEl.querySelector('.np-volume input').value = audio ? audio.volume : 1;
@@ -2189,7 +2262,9 @@
     npEl.classList.toggle('is-paused', !on);
     /* 动态效果全靠这两个类：is-playing 启动动画，is-paused 冻住它们 */
     npEl.classList.toggle('is-playing', on);
-    npPlay.innerHTML = on ? ICONS.pause : ICONS.play; npPlay.setAttribute('aria-label', on ? '暂停' : '播放');
+    npPlay.innerHTML = on || recovery ? ICONS.pause : ICONS.play;
+    npPlay.setAttribute('aria-label', on || recovery ? '暂停' : '播放');
+    npPlay.title = recovery ? '正在重试，点击暂停' : npPlay.getAttribute('aria-label');
   }
   function npSyncLyrics(t) {
     var key = lyric.key + ':' + !!lyric.ready + ':' + lyric.lines.length + ':' + !!lyric.failed;
@@ -2200,7 +2275,7 @@
         var empty = document.createElement('div'); empty.className = 'np-lyric-empty';
         var title = document.createElement('strong'), subtitle = document.createElement('span');
         title.textContent = !lyric.ready ? '歌词正慢慢到来' : lyric.failed ? '暂时没取到歌词' : '把时间交给旋律';
-        subtitle.textContent = !lyric.ready ? '正在载入' : lyric.failed ? '播放不受影响' : '纯音乐';
+        subtitle.textContent = lyric.failed ? '播放不受影响' : lyricStatus();
         empty.append(title, subtitle); npTrack.appendChild(empty);
         npEl.classList.add('no-lyrics'); npLyrics.scrollTop = 0; return;
       }
