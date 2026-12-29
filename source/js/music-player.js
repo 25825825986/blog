@@ -67,8 +67,18 @@
   ];
   var MUSIC_PATHS = ['/music', '/music/index.html'];
 
+  // 悬浮球用细线图标，音乐页和沉浸页沿用实心图标。
+  function dockIcon(path) {
+    return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + path + '"/></svg>';
+  }
+  var DOCK_ICONS = {
+    note: dockIcon('M9 17.5V6l11-2.5V15M9 17.5a3.3 2.7 0 1 1-6.6 0 3.3 2.7 0 1 1 6.6 0ZM20 15a3.3 2.7 0 1 1-6.6 0 3.3 2.7 0 1 1 6.6 0Z'),
+    prev: dockIcon('M5.5 5.5v13M18.5 5.5 9 12l9.5 6.5Z'),
+    next: dockIcon('M18.5 5.5v13M5.5 5.5 15 12l-9.5 6.5Z'),
+    play: dockIcon('M7 4.5 19 12 7 19.5Z'),
+    pause: dockIcon('M8 5.5v13M16 5.5v13')
+  };
   var ICONS = {
-    note: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v9.28a4 4 0 1 0 2 3.46V7h4V3h-6z"/></svg>',
     play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>',
     pause: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>',
     prev: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h2v12H6zm3.5 6L18 18V6z"/></svg>',
@@ -105,9 +115,6 @@
   var failCount = 0;
   var recovery = null, lastPosition = 0, wantPlay = false;
   var loading = false;
-  var dragging = false;
-  var moved = false;
-  var start = { x: 0, y: 0, left: 0, top: 0 };
   var pendingSeek = 0;   /* 下次 load 之后要跳到的秒数（续播用） */
   var currentKey = '';   /* 优先识别网易云曲目 ID，兼容没有 ID 的备用源 */
   var playMode = 'seq';         /* seq / shuffle / least / one，一个按钮循环切 */
@@ -346,7 +353,7 @@
       var dur = (typeof v.duration === 'number' && v.duration > 0) ? v.duration : 0;
       if (dur) {
         var pct = Math.min(100, (pendingSeek / dur) * 100);
-        if (barEl) barEl.style.width = pct + '%';
+        if (barEl) barEl.style.transform = 'scaleX(' + pct / 100 + ')';
         if (timelineFill) timelineFill.style.width = pct + '%';
         if (timelineDot) timelineDot.style.left = pct + '%';
         if (timeEl) timeEl.textContent = fmtTime(pendingSeek) + ' / ' + fmtTime(dur);
@@ -506,9 +513,9 @@
     dock.id = 'music-dock';
     dock.className = 'music-dock';
     dock.innerHTML = [
-      '<button class="music-dock__cover" type="button" aria-label="音乐播放器">',
-      '<img alt="">',
-      '<span class="music-dock__icon">' + ICONS.note + '</span>',
+      '<button class="music-dock__cover" type="button" aria-label="音乐播放器" aria-expanded="false">',
+      '<img alt="" draggable="false">',
+      '<span class="music-dock__icon">' + DOCK_ICONS.note + '</span>',
       '</button>',
       '<div class="music-dock__body">',
       '<div class="music-dock__meta">',
@@ -516,10 +523,10 @@
       '<span class="music-dock__artist">点开球载入歌单</span>',
       '</div>',
       '<div class="music-dock__actions">',
-      '<button class="music-dock__btn music-dock__btn--mode" type="button" data-act="mode" aria-label="顺序播放，点击切换" title="顺序播放，点击切换">' + ICONS.seq + '</button>',
-      '<button class="music-dock__btn" type="button" data-act="prev" aria-label="上一首">' + ICONS.prev + '</button>',
-      '<button class="music-dock__btn music-dock__btn--play" type="button" data-act="play" aria-label="播放">' + ICONS.play + '</button>',
-      '<button class="music-dock__btn" type="button" data-act="next" aria-label="下一首">' + ICONS.next + '</button>',
+      '<button class="music-dock__btn music-dock__btn--mode" type="button" data-act="mode" data-mode="seq" aria-label="顺序播放，点击切换" title="顺序播放，点击切换">' + ICONS.seq + '</button>',
+      '<button class="music-dock__btn" type="button" data-act="prev" aria-label="上一首">' + DOCK_ICONS.prev + '</button>',
+      '<button class="music-dock__btn music-dock__btn--play" type="button" data-act="play" aria-label="播放">' + DOCK_ICONS.play + '</button>',
+      '<button class="music-dock__btn" type="button" data-act="next" aria-label="下一首">' + DOCK_ICONS.next + '</button>',
       '</div>',
       '<div class="music-dock__timeline" role="slider" tabindex="0" aria-label="播放进度">',
       '<span class="music-dock__timeline-track"></span>',
@@ -544,16 +551,9 @@
     timeEl = dock.querySelector('.music-dock__time');
   }
 
-  function clamp() {
-    if (!dock) return;
-    var w = dock.offsetWidth || 56;
-    var h = dock.offsetHeight || 56;
-    var x = parseFloat(dock.style.left) || 0;
-    var y = parseFloat(dock.style.top) || 0;
-    x = Math.max(8, Math.min(x, window.innerWidth - w - 8));
-    y = Math.max(8, Math.min(y, window.innerHeight - h - 8));
-    dock.style.left = x + 'px';
-    dock.style.top = y + 'px';
+  function setDockPosition(x, y) {
+    dock.style.setProperty('--dock-x', x + 'px');
+    dock.style.setProperty('--dock-y', y + 'px');
   }
 
   function restorePos() {
@@ -562,24 +562,14 @@
       saved = JSON.parse(localStorage.getItem(POS_KEY) || 'null');
     } catch (e) {}
     if (saved && typeof saved.x === 'number' && typeof saved.y === 'number') {
-      dock.style.left = saved.x + 'px';
-      dock.style.top = saved.y + 'px';
-    } else {
-      dock.style.left = '24px';
-      dock.style.top = Math.max(24, window.innerHeight - 96) + 'px';
+      setDockPosition(saved.x, saved.y);
     }
-    clamp();
   }
 
   function toggleOpen(force) {
     var open = typeof force === 'boolean' ? force : !dock.classList.contains('open');
-    if (open && !isMusicPage()) {
-      var rect = dock.getBoundingClientRect();
-      if (rect.left + 328 > window.innerWidth - 8) {
-        dock.style.left = Math.max(8, window.innerWidth - 328 - 8) + 'px';
-      }
-    }
     dock.classList.toggle('open', open);
+    coverBtn.setAttribute('aria-expanded', String(open));
     // 首次加载失败（网络抖动 / API 超时）时，展开面板顺手重试一次
     if (open && !playlist.length && !loading) loadPlaylist();
   }
@@ -593,7 +583,8 @@
 
   function syncPlaybackButton() {
     var active = !audio.paused || !!recovery;
-    playBtn.innerHTML = active ? ICONS.pause : ICONS.play;
+    playBtn.innerHTML = active ? DOCK_ICONS.pause : DOCK_ICONS.play;
+    playBtn.classList.toggle('is-pause', active);
     playBtn.setAttribute('aria-label', active ? '暂停' : '播放');
     syncStagePlayButton(active);
     if (npOpen) npSyncPlayIcon();
@@ -1829,7 +1820,7 @@
       if (npOpen) npTick();
     }
     var pct = dur ? Math.min(100, (cur / dur) * 100) : 0;
-    if (barEl) barEl.style.width = pct + '%';
+    if (barEl) barEl.style.transform = 'scaleX(' + pct / 100 + ')';
     if (timelineFill) timelineFill.style.width = pct + '%';
     if (timelineDot) timelineDot.style.left = pct + '%';
     if (timeEl) timeEl.textContent = fmtTime(cur) + ' / ' + fmtTime(dur);
@@ -1899,66 +1890,61 @@
   }
 
   function bind() {
-    // pointerdown 之后如果调 setPointerCapture，后续 pointerup 的 target
-    // 会被重定向到 dock 本身，e.target.closest('.music-dock__cover') 永远为 null，
-    // 点击就永远不会触发。所以按下时先把真实目标记下来，且只在真正拖动时才捕获。
-    var downTarget = null;
+    var drag = null, moved = false, dragFrame = 0;
+
+    function paintDrag() {
+      dragFrame = 0;
+      setDockPosition(drag.left, drag.top);
+    }
 
     dock.addEventListener('pointerdown', function (e) {
-      // 音乐页是固定播放条，不参与拖动
-      if (isMusicPage()) return;
-      // 按钮、进度条交给各自的处理，不进入拖动流程
-      if (e.target.closest('[data-act]') || e.target.closest('.music-dock__timeline')) return;
-      downTarget = e.target;
-      dragging = true;
-      moved = false;
-      start.x = e.clientX;
-      start.y = e.clientY;
+      if (isMusicPage() || !e.isPrimary || e.button !== 0) return;
+      if (e.target.closest('[data-act], .music-dock__timeline')) return;
       var rect = dock.getBoundingClientRect();
-      start.left = parseFloat(dock.style.left) || rect.left;
-      start.top = parseFloat(dock.style.top) || rect.top;
+      moved = false;
+      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, left: rect.left, top: rect.top };
+      // 由封面本身捕获指针，快速拖出圆球也不会丢失后续事件或改变点击目标。
+      try {
+        (e.target.closest('.music-dock__cover') || dock).setPointerCapture(e.pointerId);
+      } catch (err) {}
     });
 
     dock.addEventListener('pointermove', function (e) {
-      if (!dragging) return;
-      var dx = e.clientX - start.x;
-      var dy = e.clientY - start.y;
+      if (!drag || e.pointerId !== drag.id) return;
+      var dx = e.clientX - drag.x;
+      var dy = e.clientY - drag.y;
       if (!moved) {
         if (Math.abs(dx) <= 4 && Math.abs(dy) <= 4) return;
         moved = true;
         dock.classList.add('dragging');
-        // 确认是拖动再捕获，保证点击路径上 target 不被改写
-        try { dock.setPointerCapture(e.pointerId); } catch (err) {}
       }
-      dock.style.left = start.left + dx + 'px';
-      dock.style.top = start.top + dy + 'px';
-      clamp();
+      drag.left += dx;
+      drag.top += dy;
+      drag.x = e.clientX;
+      drag.y = e.clientY;
+      if (!dragFrame) dragFrame = requestAnimationFrame(paintDrag);
     });
 
-    dock.addEventListener('pointerup', function (e) {
-      if (!dragging) return;
-      dragging = false;
-      dock.classList.remove('dragging');
-      try { dock.releasePointerCapture(e.pointerId); } catch (err) {}
-
+    function finishDrag(e) {
+      if (!drag || e.pointerId !== drag.id) return;
+      if (dragFrame) {
+        cancelAnimationFrame(dragFrame);
+        paintDrag();
+      }
+      drag = null;
       if (moved) {
+        // 松手才读一次实际位置，保存 CSS 限制在屏幕内的坐标。
+        var rect = dock.getBoundingClientRect();
+        setDockPosition(rect.left, rect.top);
+        dock.classList.remove('dragging');
         try {
-          localStorage.setItem(POS_KEY, JSON.stringify({
-            x: parseFloat(dock.style.left) || 0,
-            y: parseFloat(dock.style.top) || 0
-          }));
+          localStorage.setItem(POS_KEY, JSON.stringify({ x: rect.left, y: rect.top }));
         } catch (err) {}
-      } else if (!isMusicPage() && downTarget && downTarget.closest('.music-dock__cover')) {
-        toggleOpen();
       }
-      downTarget = null;
-    });
-
-    dock.addEventListener('pointercancel', function () {
-      dragging = false;
-      downTarget = null;
-      dock.classList.remove('dragging');
-    });
+    }
+    dock.addEventListener('pointerup', finishDrag);
+    dock.addEventListener('pointercancel', finishDrag);
+    dock.addEventListener('lostpointercapture', finishDrag);
 
     dock.querySelector('[data-act="play"]').addEventListener('click', function (e) {
       e.stopPropagation();
@@ -1979,14 +1965,16 @@
 
     dock.addEventListener('click', function (e) {
       if (isMusicPage()) return;
-      if (e.target.closest('[data-act]') || e.target.closest('.music-dock__cover') || e.target.closest('.music-dock__timeline')) return;
-      if (dock.classList.contains('open')) toggleOpen(false);
+      if (moved && e.detail) {
+        moved = false;
+        return;
+      }
+      if (e.target.closest('[data-act], .music-dock__timeline')) return;
+      if (e.target.closest('.music-dock__cover')) toggleOpen();
+      else if (dock.classList.contains('open')) toggleOpen(false);
     });
 
     bindTimeline(timelineEl);
-
-    /* Home dock cover only toggles the player panel (see pointerup);
-       immersive view is opened from the music page cover. */
   }
 
   /* Immersive v2: this block replaces the previous np UI inside the player closure.
@@ -2669,7 +2657,6 @@
     initAudio();
     bootstrap();
     syncRoute();
-    window.addEventListener('resize', clamp);
 
     /* 移动端切后台、桌面端关标签页，都不一定触发 pause，这里兜一次底 */
     window.addEventListener('pagehide', function () { saveState(true); });

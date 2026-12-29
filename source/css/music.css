@@ -1,31 +1,77 @@
 /* ===== 音乐播放器：可拖动胶囊 / 底部播放条 ===== */
 .music-dock {
+  --dock-open-width: min(328px, 100vw - 16px);
+  --dock-width: 56px;
+  --dock-vh: 100vh;
+  --dock-motion: .19s cubic-bezier(.4, 0, .2, 1);
+  --dock-surface: 247, 252, 255;
+  --dock-ink: #142e43;
+  --dock-muted: #354f60;
+  --dock-control: rgba(20, 63, 90, .84);
+  --dock-accent: #096aa8;
+  --dock-soft: rgba(12, 107, 167, .1);
+  --dock-rim: rgba(255, 255, 255, .54);
+  --dock-shadow: rgba(17, 48, 73, .16);
   position: fixed;
   z-index: 999;
-  left: 24px;
-  top: calc(100vh - 96px);
+  left: 0;
+  top: 0;
+  /* 靠近右边缘时同步调整位置和宽度，收起后回到原位。 */
+  transform: translate(
+    clamp(8px, var(--dock-x, 24px), 100vw - var(--dock-width) - 8px),
+    clamp(8px, var(--dock-y, var(--dock-vh) - 96px), var(--dock-vh) - 64px)
+  );
   display: flex;
   align-items: center;
-  width: 56px;
+  box-sizing: border-box;
+  width: var(--dock-width);
   height: 56px;
   border-radius: var(--radius-pill, 999px);
-  background: var(--trans-light, rgba(255, 255, 255, 0.64));
-  -webkit-backdrop-filter: var(--backdrop-filter, blur(18px) saturate(165%));
-  backdrop-filter: var(--backdrop-filter, blur(18px) saturate(165%));
-  border: var(--surface-border, 1px solid rgba(255, 255, 255, 0.55));
-  box-shadow: 0 8px 28px rgba(31, 45, 61, 0.14);
+  background-color: rgba(var(--dock-surface), .34);
+  -webkit-backdrop-filter: blur(12px) saturate(125%);
+  backdrop-filter: blur(12px) saturate(125%);
+  border: 1px solid var(--dock-rim);
+  box-shadow: inset 0 1px rgba(255, 255, 255, .15), 0 5px 18px -4px var(--dock-shadow);
   overflow: hidden;
   cursor: grab;
   user-select: none;
   touch-action: none;
   transition:
-    width 0.36s cubic-bezier(0.34, 1.16, 0.64, 1),
+    width var(--dock-motion),
+    transform var(--dock-motion),
     box-shadow 0.24s ease,
-    background 0.24s ease;
+    background-color .24s ease, border-color .24s ease;
 }
 
-.music-dock:hover {
-  box-shadow: 0 10px 34px rgba(31, 45, 61, 0.2);
+html[data-theme="dark"] .music-dock,
+.dark .music-dock {
+  --dock-surface: 23, 38, 56;
+  --dock-ink: #f1f8ff;
+  --dock-muted: #c0d4e6;
+  --dock-control: rgba(213, 235, 255, .86);
+  --dock-accent: #91daff;
+  --dock-soft: rgba(146, 213, 255, .13);
+  --dock-rim: rgba(219, 241, 255, .21);
+  --dock-shadow: rgba(0, 7, 18, .42);
+}
+
+.music-dock:focus-within {
+  background-color: rgba(var(--dock-surface), .5);
+}
+
+@media (hover: hover) {
+  .music-dock:hover {
+    background-color: rgba(var(--dock-surface), .5);
+    box-shadow: inset 0 1px rgba(255, 255, 255, .2), 0 7px 22px -4px var(--dock-shadow);
+  }
+}
+
+@supports (height: 100dvh) {
+  .music-dock { --dock-vh: 100dvh; }
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .music-dock { background-color: rgba(var(--dock-surface), .85); }
 }
 
 .music-dock.dragging {
@@ -34,17 +80,19 @@
 }
 
 .music-dock.open {
-  width: 328px;
+  --dock-width: var(--dock-open-width);
+  --dock-motion: .26s cubic-bezier(.22, .72, .24, 1);
 }
 
-/* 圆球 / 封面 */
+/* 圆球 / 封面（外框 56px 含上下左右各 1px 边框，内盒精确为 54px） */
 .music-dock__cover {
   position: relative;
-  flex: 0 0 56px;
-  width: 56px;
-  height: 56px;
+  flex: 0 0 54px;
+  width: 54px;
+  height: 54px;
   border: 0;
   padding: 0;
+  border-radius: 50%;
   background: transparent;
   display: flex;
   align-items: center;
@@ -96,22 +144,36 @@ body:not(.music-page) .music-dock.playing .music-dock__cover.has-cover img {
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: opacity 0.24s ease;
+  color: var(--dock-accent);
+  transition: opacity .24s ease, color .2s ease;
+}
+
+.music-dock__icon svg,
+.music-dock__btn svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .music-dock__icon svg {
   width: 24px;
   height: 24px;
-  fill: var(--theme-color, #49b1f5);
+  stroke-width: 1.65;
 }
 
 .music-dock__cover.has-cover .music-dock__icon {
   opacity: 0;
 }
 
-/* 没封面时才转音符图标；有封面时转的是封面本身 */
+/* 和封面一样，暂停时保留音符的角度。 */
+.music-dock__cover:not(.has-cover) .music-dock__icon svg {
+  animation: music-dock-spin 6s linear infinite paused;
+}
+
 .music-dock.playing .music-dock__cover:not(.has-cover) .music-dock__icon svg {
-  animation: music-dock-spin 6s linear infinite;
+  animation-play-state: running;
 }
 
 @keyframes music-dock-spin {
@@ -119,15 +181,16 @@ body:not(.music-page) .music-dock.playing .music-dock__cover.has-cover img {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  body:not(.music-page) .music-dock__cover img,
-  .music-dock.playing .music-dock__cover:not(.has-cover) .music-dock__icon svg {
-    animation: none;
+  .music-dock, .music-dock * {
+    animation: none !important;
+    transition: none !important;
   }
 }
 
-/* 展开区 */
+/* 按最终宽度排版，展开时只改变外框，文字和按钮不会逐帧挤动。 */
 .music-dock__body {
-  flex: 1;
+  box-sizing: border-box;
+  flex: 0 0 calc(var(--dock-open-width) - 56px);
   min-width: 0;
   height: 100%;
   display: flex;
@@ -135,14 +198,16 @@ body:not(.music-page) .music-dock.playing .music-dock__cover.has-cover img {
   gap: 10px;
   padding: 0 14px 0 8px;
   opacity: 0;
-  transform: translateX(-8px);
-  transition: opacity 0.16s ease, transform 0.24s ease;
+  visibility: hidden;
+  transform: translateX(-4px);
+  transition: opacity .1s ease-out, transform .15s ease-in, visibility 0s .1s;
 }
 
 .music-dock.open .music-dock__body {
   opacity: 1;
-  transform: translateX(0);
-  transition-delay: 0.08s;
+  visibility: visible;
+  transform: none;
+  transition: opacity .16s ease-out .04s, transform .2s ease-out .04s;
 }
 
 .music-dock__meta {
@@ -157,7 +222,7 @@ body:not(.music-page) .music-dock.playing .music-dock__cover.has-cover img {
   font-size: 13px;
   font-weight: 500;
   line-height: 1.3;
-  color: #2c3e50;
+  color: var(--dock-ink);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -166,7 +231,7 @@ body:not(.music-page) .music-dock.playing .music-dock__cover.has-cover img {
 .music-dock__artist {
   font-size: 11px;
   line-height: 1.3;
-  color: #8a94a6;
+  color: var(--dock-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -186,17 +251,26 @@ body:not(.music-page) .music-dock.playing .music-dock__cover.has-cover img {
   padding: 0;
   border-radius: 50%;
   background: transparent;
-  color: var(--theme-color, #49b1f5);
+  color: var(--dock-control);
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: background 0.18s ease, transform 0.18s ease;
+  transition: background-color .18s ease, color .18s ease, transform .18s ease;
 }
 
-.music-dock__btn:hover {
-  background: var(--theme-soft, rgba(73, 177, 245, 0.12));
-  transform: scale(1.08);
+@media (hover: hover) {
+  .music-dock__btn:hover {
+    background-color: var(--dock-soft);
+    color: var(--dock-accent);
+    transform: scale(1.06);
+  }
+}
+
+.music-dock button:focus-visible {
+  outline: 2px solid var(--dock-accent);
+  outline-offset: -2px;
+  border-radius: 50%;
 }
 
 .music-dock__btn:active {
@@ -204,21 +278,25 @@ body:not(.music-page) .music-dock.playing .music-dock__cover.has-cover img {
 }
 
 .music-dock__btn svg {
-  width: 16px;
-  height: 16px;
-  fill: currentColor;
+  width: 18px;
+  height: 18px;
 }
 
 .music-dock__btn--play {
   width: 34px;
   height: 34px;
-  background: var(--theme-soft, rgba(73, 177, 245, 0.12));
+  color: var(--dock-accent);
+  box-shadow: inset 0 0 0 1px var(--dock-rim);
 }
 
 .music-dock__btn--play svg {
-  width: 18px;
-  height: 18px;
+  width: 19px;
+  height: 19px;
+  stroke-width: 2;
 }
+
+.music-dock.playing .music-dock__btn--play svg,
+.music-dock__btn--play.is-pause svg { stroke-width: 2.7; }
 
 /* 进度条与时间：只在音乐页显示 */
 .music-dock__timeline,
@@ -226,14 +304,16 @@ body:not(.music-page) .music-dock.playing .music-dock__cover.has-cover img {
   display: none;
 }
 
-/* 底部进度线（非音乐页） */
+/* 底部进度线（非音乐页，避开左右胶囊圆角弧段以免起止段被裁切） */
 .music-dock__progress {
   position: absolute;
-  left: 0;
-  right: 0;
+  left: 22px;
+  right: 22px;
   bottom: 0;
   height: 2px;
-  background: rgba(73, 177, 245, 0.1);
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--dock-soft);
   opacity: 0;
   transition: opacity 0.2s ease;
 }
@@ -244,33 +324,14 @@ body:not(.music-page) .music-dock.playing .music-dock__cover.has-cover img {
 
 .music-dock__progress span {
   display: block;
-  width: 0;
+  transform-origin: left;
+  transform: scaleX(0);
   height: 100%;
-  background: var(--theme-color, #49b1f5);
-  transition: width 0.25s linear;
+  background: var(--dock-accent);
 }
 
-/* 暗色模式 */
-html[data-theme="dark"] .music-dock,
-.dark .music-dock {
-  background: rgba(23, 25, 31, 0.9);
-  border-color: rgba(255, 255, 255, 0.12);
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.42);
-}
-
-html[data-theme="dark"] .music-dock__title,
-.dark .music-dock__title {
-  color: #e8eaed;
-}
-
-html[data-theme="dark"] .music-dock__artist,
-.dark .music-dock__artist {
-  color: #9aa3b0;
-}
-
-html[data-theme="dark"] .music-dock__progress,
-.dark .music-dock__progress {
-  background: rgba(255, 255, 255, 0.08);
+.music-dock.open .music-dock__progress span {
+  transition: transform .25s linear;
 }
 
 /* ==================================================================
@@ -1378,7 +1439,6 @@ body.np-on #music-dock { opacity: 0; pointer-events: none; }
 .np-v2 .np-btn--mode svg { width: 17px; height: 17px; }
 /* 模式图标是开放路径（横线、交叉箭头），只靠 fill 会画成一条细缝看不见，
    必须描边；站内其他按钮是实心 path，不套这条。 */
-.music-dock__btn--mode svg,
 .np-v2 .np-btn--mode svg {
   fill: none;
   stroke: currentColor;
@@ -2772,29 +2832,18 @@ body.mp-ambient-off .np-art-ripple {
 }
 
 /* ===== 播放模式与提示（2026-12-22） =====
-   模式按钮现在有四个：顺序 / 随机 / 少听优先 / 单曲循环。
-   非顺序模式给按钮一点底，单曲循环再加一圈描边和一个角标点，
+   模式按钮有四个：顺序 / 随机 / 少听优先 / 单曲循环。
+   非顺序模式高亮提示，单曲循环图标为实心路径需切回 fill，
    切换时底部弹一个胶囊提示，不用盯着图标猜。 */
-.music-dock__btn--mode {
-  position: relative;
+.music-dock__btn--mode:not([data-mode="seq"]) {
+  color: var(--dock-accent);
+  background-color: var(--dock-soft);
 }
-.music-dock__btn--mode[data-mode="shuffle"],
-.music-dock__btn--mode[data-mode="least"] {
-  background: var(--theme-soft, rgba(73, 177, 245, 0.12));
-}
-.music-dock__btn--mode[data-mode="one"] {
-  background: var(--theme-soft, rgba(73, 177, 245, 0.14));
-  box-shadow: inset 0 0 0 1px rgba(73, 177, 245, 0.38);
-}
-.music-dock__btn--mode[data-mode="one"]::after {
-  content: '';
-  position: absolute;
-  right: 2px;
-  top: 2px;
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: currentColor;
+.music-dock__btn--mode[data-mode="one"] svg,
+.np-v2 .np-btn--mode[data-mode="one"] svg,
+.mp-mode-btn[data-mode="one"] svg {
+  stroke: none;
+  fill: currentColor;
 }
 
 .np-v2 .np-btn--mode[data-mode="shuffle"],
