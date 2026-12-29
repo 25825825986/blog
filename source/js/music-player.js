@@ -85,6 +85,7 @@
   var musicFont = 'kai';
   var musicAmbientOn = true;
   var mpAmbientEl = null, mpChromaA = null, mpChromaB = null, mpWaveCanvas = null, npWaveCanvas = null;
+  var mpChromaUrl = '', mpChromaSlot = 0, mpChromaGen = 0, mpAccentRgb = '', mpAmbientRaf = 0;
   var waveRaf = 0;
   var waveAnim = { phase: 0, energy: 0.04, bass: 0, mid: 0 };
   var MODES = [
@@ -1384,6 +1385,7 @@
     var b2 = npEl && npEl.querySelector('[data-np="wave"]');
     if (b2) b2.setAttribute('aria-pressed', String(musicAmbientOn));
     syncWaveLoop();
+    syncNpLoops();
   }
 
   function ensureMpAmbient() {
@@ -1395,6 +1397,7 @@
     mpAmbientEl.innerHTML =
       '<div class="mp-chroma layer-a"></div>' +
       '<div class="mp-chroma layer-b"></div>' +
+      '<div class="mp-aurora"></div>' +
       '<div class="mp-veil"></div>' +
       '<div class="mp-grain"></div>' +
       '<canvas class="mp-acoustic-canvas" id="mp-acoustic-canvas"></canvas>';
@@ -1402,22 +1405,52 @@
     mpChromaA = mpAmbientEl.querySelector('.mp-chroma.layer-a');
     mpChromaB = mpAmbientEl.querySelector('.mp-chroma.layer-b');
     mpWaveCanvas = mpAmbientEl.querySelector('#mp-acoustic-canvas');
+    if (mpAccentRgb) mpAmbientEl.style.setProperty('--mp-chroma-rgb', mpAccentRgb);
     return mpAmbientEl;
   }
 
-  function setAmbientBg(pic) {
+  function applyChromaSlot(target) {
+    if (!mpChromaA || !mpChromaB) return;
+    var nextEl = mpChromaSlot ? mpChromaA : mpChromaB;
+    var prevEl = mpChromaSlot ? mpChromaB : mpChromaA;
+    mpChromaSlot = mpChromaSlot ? 0 : 1;
+    nextEl.style.backgroundImage = 'url("' + target.replace(/["\\\n\r]/g, '') + '")';
+    void nextEl.offsetWidth;
+    nextEl.classList.add('is-shown');
+    prevEl.classList.remove('is-shown');
+  }
+
+  function setAmbientBg(pic, direct) {
     ensureMpAmbient();
     if (!pic) return;
-    var url = 'url("' + coverUrl(pic).replace(/["\\\n\r]/g, '') + '")';
-    if (mpChromaA) mpChromaA.style.backgroundImage = url;
-    if (mpChromaB) mpChromaB.style.backgroundImage = url;
+    var target = direct ? pic : coverUrl(pic);
+    if (!target || target === mpChromaUrl) return;
+    mpChromaUrl = target;
+    var gen = ++mpChromaGen;
+    var img = new Image();
+    img.onload = function () {
+      if (gen !== mpChromaGen) return;
+      applyChromaSlot(target);
+    };
+    img.onerror = function () {
+      if (gen !== mpChromaGen) return;
+      if (!direct && target !== pic) {
+        mpChromaUrl = '';
+        setAmbientBg(pic, true);
+      }
+    };
+    img.src = target;
+    if (target !== npAccentFor) {
+      npAccentFor = target;
+      pickAccent(target);
+    }
   }
 
   var SILK_WAVES = [
-    { yRatio: 0.72, amp: 20, freq: 0.0024, alpha: 0.085, width: 1.0, accent: false },
-    { yRatio: 0.75, amp: 14, freq: 0.0034, alpha: 0.065, width: 0.85, accent: true },
-    { yRatio: 0.78, amp: 24, freq: 0.0019, alpha: 0.055, width: 0.85, accent: false },
-    { yRatio: 0.81, amp: 11, freq: 0.0042, alpha: 0.045, width: 0.75, accent: true }
+    { yRatio: 0.72, amp: 24, freq: 0.0024, alpha: 0.22, width: 1.35, accent: false },
+    { yRatio: 0.75, amp: 16, freq: 0.0034, alpha: 0.19, width: 1.15, accent: true },
+    { yRatio: 0.78, amp: 28, freq: 0.0019, alpha: 0.16, width: 1.1, accent: false },
+    { yRatio: 0.81, amp: 14, freq: 0.0042, alpha: 0.14, width: 0.95, accent: true }
   ];
 
   function shouldRunWave() {
@@ -1477,11 +1510,12 @@
     var isDark = npOpen
       ? (npTheme !== 'day')
       : (document.documentElement.getAttribute('data-theme') === 'dark' || document.documentElement.classList.contains('dark'));
-    var baseRgb = isDark ? '226, 234, 246' : '34, 42, 54';
-    var accRgb = isDark ? '148, 196, 236' : '58, 124, 178';
+    var baseRgb = isDark ? '186, 224, 255' : '62, 134, 198';
+    var accRgb = mpAccentRgb || (isDark ? '170, 152, 255' : '136, 128, 228');
     var yOffset = npOpen ? 0.04 : 0;
     var ampBoost = 0.85 + Math.min(0.85, waveAnim.bass * 0.92);
 
+    ctx.save();
     for (var i = 0; i < SILK_WAVES.length; i++) {
       var sw = SILK_WAVES[i];
       var baseY = h * (sw.yRatio + yOffset);
@@ -1497,11 +1531,14 @@
         else ctx.lineTo(x, y);
       }
       var rgb = sw.accent ? accRgb : baseRgb;
-      var alpha = sw.alpha * (0.35 + 0.65 * waveAnim.energy);
+      var alpha = sw.alpha * (0.42 + 0.58 * waveAnim.energy);
+      ctx.shadowColor = 'rgba(' + rgb + ',' + (alpha * 0.85).toFixed(4) + ')';
+      ctx.shadowBlur = isDark ? 12 : 8;
       ctx.strokeStyle = 'rgba(' + rgb + ',' + alpha.toFixed(4) + ')';
       ctx.lineWidth = sw.width;
       ctx.stroke();
     }
+    ctx.restore();
 
     waveRaf = requestAnimationFrame(waveFrame);
   }
@@ -1645,6 +1682,7 @@
 
     applyMusicFont(musicFont);
     applyMusicAmbient(musicAmbientOn);
+    if (mpAccentRgb) pageEl.style.setProperty('--mp-chroma-rgb', mpAccentRgb);
     syncModeButtons();
     updateHero();
     renderRows();
@@ -1687,8 +1725,7 @@
     var pic = (playingItem && playingItem.pic) || pl.cover || (playlist[0] && playlist[0].pic) || '';
     if (pic && coverNode) {
       setCover(coverNode, pic, function (raw) {
-        if (mpChromaA) mpChromaA.style.backgroundImage = 'url("' + raw.replace(/["\\\n\r]/g, '') + '")';
-        if (mpChromaB) mpChromaB.style.backgroundImage = 'url("' + raw.replace(/["\\\n\r]/g, '') + '")';
+        setAmbientBg(raw, true);
       });
       coverNode.classList.add('is-ready');
       setAmbientBg(pic);
@@ -2236,9 +2273,10 @@
     var coverForHash = coverUrl(pic);
     if (coverForHash !== npAccentFor) {
       npAccentFor = coverForHash;
-      npAccentColor = '#d5af89'; npEl.style.setProperty('--np-accent', npAccentColor);
+      npAccentColor = '#d5af89';
       if (coverForHash) pickAccent(coverForHash);
     }
+    npEl.style.setProperty('--np-accent', npAccentColor);
     npRenderQueue(); npTick(); npSyncPlayIcon();
   }
   function npTick() {
@@ -2442,7 +2480,7 @@
     return true;
   }
   function dustCanDraw() {
-    if (!npDust || !dustCtx) return false;
+    if (!npDust || !dustCtx || !musicAmbientOn) return false;
     /* 手机上不画：屏幕小、电池贵，那里留给歌词 */
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
     if (window.matchMedia('(max-width: 700px)').matches) return false;
@@ -2451,7 +2489,7 @@
   function dustDraw(dt, playing) {
     if (!dustResize()) return;
     var w = npDust.clientWidth, h = npDust.clientHeight;
-    var color = npTheme === 'day' ? '#897153' : (npAccentColor || '#d5af89');
+    var color = npTheme === 'day' ? '#5e88b8' : (npAccentColor || '#c8dcf8');
     dustCtx.clearRect(0, 0, w, h);
     dustCtx.fillStyle = color;
     for (var i = 0; i < dustDots.length; i++) {
@@ -2543,7 +2581,10 @@
         b = Math.round(b + (255 - b) * 0.34);
 
         npAccentColor = 'rgb(' + r + ',' + g + ',' + b + ')';
-        npEl.style.setProperty('--np-accent', npAccentColor);
+        mpAccentRgb = r + ', ' + g + ', ' + b;
+        if (npEl) npEl.style.setProperty('--np-accent', npAccentColor);
+        if (mpAmbientEl) mpAmbientEl.style.setProperty('--mp-chroma-rgb', mpAccentRgb);
+        if (pageEl) pageEl.style.setProperty('--mp-chroma-rgb', mpAccentRgb);
       } catch (e) {
         /* canvas 被污染就守着默认色，不影响播放 */
       }
@@ -2586,6 +2627,7 @@
   function syncRoute() {
     var onMusic = isMusicPage();
     document.body.classList.toggle('music-page', onMusic);
+    if (mpAmbientRaf) { cancelAnimationFrame(mpAmbientRaf); mpAmbientRaf = 0; }
     if (onMusic) {
       ensureMpAmbient();
       // PJAX 切换会把 #article-container 整个换掉，旧引用失效时重建
@@ -2594,8 +2636,16 @@
         rowsEl = null;
         renderMusicPage();
       }
+      if (mpAmbientEl && !mpAmbientEl.classList.contains('is-active')) {
+        void mpAmbientEl.offsetWidth;
+        mpAmbientRaf = requestAnimationFrame(function () {
+          mpAmbientRaf = 0;
+          if (mpAmbientEl && isMusicPage()) mpAmbientEl.classList.add('is-active');
+        });
+      }
       toggleOpen(true);
     } else {
+      if (mpAmbientEl) mpAmbientEl.classList.remove('is-active');
       pageEl = null;
       rowsEl = null;
       mountLyric();
