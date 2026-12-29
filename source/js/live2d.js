@@ -171,19 +171,19 @@
 
   /* 被摸头的反应。轻一点，别一惊一乍：她只是被人顺手摸了一下。 */
   var PATS = [
-    '……干嘛',
-    '头发要乱了',
-    '唔',
-    '摸头长不高的',
-    '就一下啊',
-    '你手挺凉'
+    '嗯？怎么了',
+    '头发要被你揉乱了',
+    '唔，轻轻的呀',
+    '都这么大了还摸头',
+    '你手有点凉，多歇会儿',
+    '我一直在这儿呢'
   ];
 
   var GREETINGS = [
-    '来啦，慢慢看',
-    '我在这儿呢',
-    '有想翻的文章，我帮你找',
-    '今天想看点什么？'
+    '来啦，坐会儿慢慢看',
+    '嗯，我在这儿呢',
+    '有想翻的文章，跟我说一声就行',
+    '今天想看看什么，还是先听首歌'
   ];
 
   var el = {};
@@ -662,11 +662,11 @@
     var title = (document.title || '').split('|')[0].trim();
     var path = location.pathname;
     if (path.indexOf('/post/') === 0 && title) {
-      return '《' + title + '》，这篇可以慢慢看';
+      return '《' + title + '》，不急，慢慢看就好';
     }
-    if (path.indexOf('/music') === 0) return pageContext().playing ? '这首听着怎么样？' : '放首歌吧，我们边听边聊。';
-    if (path.indexOf('/archives') === 0) return '都在这儿了，按时间排的';
-    if (path === '/' || path === '/index.html') return '我是风月，陪你读篇文章、听首歌。';
+    if (path.indexOf('/music') === 0) return pageContext().playing ? '这首听着还合耳吗' : '放首歌吧，我陪你听一会儿';
+    if (path.indexOf('/archives') === 0) return '以前的都在这儿了，按时间收好的';
+    if (path === '/' || path === '/index.html') return ownerToken ? '过来啦，先歇会儿，还是看点什么' : '我是风月，过来坐会儿吧，看篇文章或听首歌都好';
     return pick(GREETINGS);
   }
 
@@ -695,7 +695,7 @@
       '</div>' +
       '<div class="l2d-bar" aria-hidden="true"><i></i></div>' +
       '<div class="l2d-head" role="button" aria-label="摸摸头"></div>' +
-      '<div class="l2d-hit" role="button" tabindex="0" aria-label="跟看板娘说话"></div>' +
+      '<div class="l2d-hit" role="button" tabindex="0" aria-label="和风月说话"></div>' +
       '<button class="l2d-invite" type="button" aria-controls="l2d-chat">' + icons.chat + '和我聊聊</button>' +
       '<section class="l2d-bubble" id="l2d-chat" aria-label="和风月酌酒聊天" hidden>' +
       '  <div class="l2d-paper">' +
@@ -703,7 +703,7 @@
       '      <span class="l2d-avatar" aria-hidden="true"></span>' +
       '      <div class="l2d-headmeta">' +
       '        <span class="l2d-who">风月酌酒</span>' +
-      '        <span class="l2d-sub">AI 看板娘</span>' +
+      '        <span class="l2d-sub">守在角落的风月</span>' +
       '      </div>' +
       '      <button class="l2d-share" type="button" title="复制本页的看板娘邀请链接" aria-label="复制本页的看板娘邀请链接">' + icons.share + '分享</button>' +
       '      <button class="l2d-close" type="button" aria-label="收起对话框">' + icons.close + '</button>' +
@@ -716,12 +716,12 @@
       '      <button type="button" data-quick="theme"></button>' +
       '    </div>' +
       '    <form class="l2d-form">' +
-      '      <input class="l2d-input" type="text" maxlength="120" autocomplete="off" enterkeyhint="send" placeholder="和风月聊点什么…" aria-label="对看板娘说的话">' +
+      '      <input class="l2d-input" type="text" maxlength="120" autocomplete="off" enterkeyhint="send" placeholder="和风月聊点什么…" aria-label="对风月说的话">' +
       '      <button class="l2d-send" type="submit" aria-label="发送">' + icons.send + '</button>' +
       '    </form>' +
       '  </div>' +
       '</section>' +
-      '<button class="l2d-trigger" type="button" hidden title="和风月聊聊" aria-label="和看板娘聊天" aria-controls="l2d-chat">' +
+      '<button class="l2d-trigger" type="button" hidden title="和风月聊聊" aria-label="和风月聊天" aria-controls="l2d-chat">' +
       '  <span class="l2d-avatar" aria-hidden="true"></span><span class="l2d-label">聊聊</span>' +
       '</button>';
 
@@ -1566,7 +1566,7 @@
     /* 思考等待首字期间不动嘴，收到流式正文后再开启 speaking；结束时统一收口。 */
     if (!b) STATE.speaking = false;
     el.send.disabled = b;
-    el.sub.textContent = b ? '正在想…' : 'AI 看板娘';
+    el.sub.textContent = b ? '正在想…' : '守在角落的风月';
   }
 
   var tabId='';
@@ -1760,10 +1760,10 @@
 
   function errorLine(err) {
     var m = String((err && err.message) || '');
-    if (m.indexOf('no-key') >= 0) return '我还没接上脑子，站主没给我配钥匙，先这样吧';
-    if (m.indexOf('quota') >= 0) return '今天说太多了，明天再来';
-    if (m.indexOf('rate') >= 0) return '你问得有点快，等我一下';
-    return '连不上了，可能是我这边的问题，等会儿再试';
+    if (m.indexOf('no-key') >= 0) return '我现在有点迷糊，暂时接不上话，晚点再来找我吧';
+    if (m.indexOf('quota') >= 0) return '今天聊了好久了，歇歇吧，明天再接着说';
+    if (m.indexOf('rate') >= 0) return '慢一点呀，我差点没跟上，等我一下';
+    return '刚才好像走神断线了，等会儿再叫我吧';
   }
 
   // 只在模型有空间时自动展示。收起不改变用户拖动保存的位置。
