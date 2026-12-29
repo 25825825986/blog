@@ -160,6 +160,7 @@
     booting: false,
     ready: false,
     open: false,
+    ambient: false,
     busy: false,
     speaking: false,
     interacted: false,
@@ -670,20 +671,50 @@
     return pick(GREETINGS);
   }
 
-  function icon(path) {
-    return '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="' + path + '"/></svg>';
+  function icon(body) {
+    return '<svg aria-hidden="true" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round">' + body + '</svg>';
   }
 
   var icons = {
-    chat: icon('M21 11.5a9 8.5 0 0 1-9 8.5 10 10 0 0 1-4-.9L3 21l1.3-4.9A8 8 0 0 1 3 11.5a9 8.5 0 0 1 18 0ZM8 12h.1M12 12h.1M16 12h.1'),
-    book: icon('M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14'),
-    music: icon('M9 17V5l11-2v12M9 17a3.5 2.7 0 1 1-7 0 3.5 2.7 0 1 1 7 0M20 15a3.5 2.7 0 1 1-7 0 3.5 2.7 0 1 1 7 0'),
-    moon: icon('M20.5 14A9 9 0 0 1 10 3.5 9 9 0 1 0 20.5 14ZM17 3v6m-3-3h6'),
-    sun: icon('M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1'),
-    share: icon('M10 14 21 3m-7 0h7v7M10 4H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-5'),
-    close: icon('M6 6l12 12M18 6 6 18'),
-    send: icon('M4 12h15m-6-6 6 6-6 6')
+    chat: icon('<path d="M15.6 8.6c0 3.2-2.9 5.8-6.6 5.8-1 0-2-.2-2.8-.6L2.4 15.2l1-3.2a5.3 5.3 0 0 1-1-3.4c0-3.2 2.9-5.8 6.6-5.8s6.6 2.6 6.6 5.8Z"/><path d="M6.4 8.6h.01M9 8.6h.01M11.6 8.6h.01" stroke-width="1.8"/>'),
+    pat: icon('<path d="M9 14.8S3.2 11.2 3.2 6.8A3.3 3.3 0 0 1 9 4.7a3.3 3.3 0 0 1 5.8 2.1c0 4.4-5.8 8-5.8 8Z"/><path d="M14.3 2.5v2M13.3 3.5h2" stroke-width="1.2"/>'),
+    book: icon('<path d="M2.8 4.4C4.9 3.6 7.3 3.8 9 5c1.7-1.2 4.1-1.4 6.2-.6v9.2c-2.1-.8-4.5-.6-6.2.6-1.7-1.2-4.1-1.4-6.2-.6V4.4Z"/><path d="M9 5v9.2"/>'),
+    music: icon('<path d="M7.5 13.4V4.5l7.2-1.5v8.8"/><circle cx="5.4" cy="13.4" r="2.1"/><circle cx="12.6" cy="11.8" r="2.1"/>'),
+    moon: icon('<path d="M14.2 10.6A5.6 5.6 0 0 1 7.4 3.8a5.8 5.8 0 1 0 6.8 6.8Z"/><path d="M13.5 3.6v2.2M12.4 4.7h2.2" stroke-width="1.2"/>'),
+    sun: icon('<circle cx="9" cy="9" r="3.2"/><path d="M9 2.4v1.5M9 14.1v1.5M2.4 9h1.5M14.1 9h1.5M4.3 4.3l1.1 1.1M12.6 12.6l1.1 1.1M13.7 4.3l-1.1 1.1M5.4 12.6l-1.1 1.1"/>'),
+    fold: icon('<path d="M13.4 10.4A5 5 0 0 1 7.6 4.6a5.2 5.2 0 1 0 5.8 5.8Z"/>'),
+    share: icon('<path d="M5.4 12.6 12.6 5.4M7 5.4h5.6V11"/>'),
+    close: icon('<path d="M5.2 5.2 12.8 12.8M12.8 5.2 5.2 12.8"/>'),
+    arrow: icon('<path d="M3.8 9h10.4M10 5.2 13.8 9 10 12.8"/>')
   };
+
+  var musicBound = false;
+  var patMoodTimer = 0;
+
+  function bindMusicSync() {
+    if (musicBound) return;
+    var player = window.__mp && window.__mp.audio;
+    if (!player) return;
+    musicBound = true;
+    ['play', 'pause', 'loadedmetadata', 'emptied'].forEach(function (ev) {
+      player.addEventListener(ev, syncShortcuts);
+    });
+    var dockTitle = document.querySelector('.music-dock__title');
+    if (dockTitle) {
+      new MutationObserver(syncShortcuts).observe(dockTitle, {
+        childList: true, characterData: true, subtree: true
+      });
+    }
+  }
+
+  function flashPatMood() {
+    clearTimeout(patMoodTimer);
+    patMoodTimer = setTimeout(function () {
+      patMoodTimer = 0;
+      syncShortcuts();
+    }, 3200);
+    syncShortcuts();
+  }
 
   function buildDom() {
     var root = document.createElement('div');
@@ -697,29 +728,58 @@
       '<div class="l2d-head" role="button" aria-label="摸摸头"></div>' +
       '<div class="l2d-hit" role="button" tabindex="0" aria-label="和风月说话"></div>' +
       '<button class="l2d-invite" type="button" aria-controls="l2d-chat">' + icons.chat + '和我聊聊</button>' +
+      '<div class="l2d-ambient" role="region" aria-label="风月静伴光带" hidden>' +
+      '  <span class="l2d-ambient-ava" aria-hidden="true"></span>' +
+      '  <span class="l2d-ambient-meta">' +
+      '    <strong class="l2d-ambient-title">风月 · 守在窗边</strong>' +
+      '    <span class="l2d-ambient-sub">轻点展开汐月手札</span>' +
+      '  </span>' +
+      '  <button class="l2d-ambient-open" type="button">展开手札</button>' +
+      '  <button class="l2d-ambient-close" type="button" title="收起静伴光带" aria-label="收起静伴光带">' + icons.close + '</button>' +
+      '</div>' +
       '<section class="l2d-bubble" id="l2d-chat" aria-label="和风月酌酒聊天" hidden>' +
-      '  <div class="l2d-paper">' +
+      '  <div class="l2d-quick" role="group" aria-label="伴读快捷操作">' +
+      '    <button type="button" class="l2d-orb is-warm" data-quick="pat" aria-label="摸摸头">' + icons.pat + '<span class="l2d-tip">摸摸头</span></button>' +
+      '    <button type="button" class="l2d-orb" data-quick="read" aria-label="挑一篇文章">' + icons.book + '<span class="l2d-tip">挑一篇</span></button>' +
+      '    <button type="button" class="l2d-orb" data-quick="music" aria-label="听首歌">' + icons.music + '<span class="l2d-tip">听首歌</span></button>' +
+      '    <button type="button" class="l2d-orb" data-quick="theme" aria-label="切换昼夜">' + icons.moon + '<span class="l2d-tip">月夜</span></button>' +
+      '    <i class="l2d-tassel" aria-hidden="true"></i>' +
+      '  </div>' +
+      '  <div class="l2d-paper" data-mood="idle">' +
+      '    <div class="l2d-aura" aria-hidden="true"></div>' +
+      '    <svg class="l2d-watermark" aria-hidden="true" viewBox="0 0 136 102" fill="none" stroke="currentColor" stroke-width="1.35">' +
+      '      <path d="M18 80 C48 74, 72 56, 90 28 C96 18, 108 14, 122 17 C110 26, 106 38, 108 50 C118 48, 126 50, 130 57 C116 62, 102 60, 90 52 C74 72, 50 84, 18 80 Z"/>' +
+      '      <circle cx="38" cy="26" r="13" stroke-dasharray="3 3"/>' +
+      '      <path d="M40 16 A11 11 0 1 0 48 33 A9 9 0 1 1 40 16 Z" fill="currentColor" opacity="0.45"/>' +
+      '    </svg>' +
       '    <div class="l2d-card-head">' +
-      '      <span class="l2d-avatar" aria-hidden="true"></span>' +
+      '      <span class="l2d-avatar-ring" aria-hidden="true"><span class="l2d-avatar"></span></span>' +
       '      <div class="l2d-headmeta">' +
-      '        <span class="l2d-who">风月酌酒</span>' +
-      '        <span class="l2d-sub">守在角落的风月</span>' +
+      '        <div class="l2d-title-row">' +
+      '          <span class="l2d-who">汐月手札</span>' +
+      '          <span class="l2d-mood-pill">✦ 在窗边</span>' +
+      '        </div>' +
+      '        <span class="l2d-sub">风月守在窗边</span>' +
       '      </div>' +
-      '      <button class="l2d-share" type="button" title="复制本页的看板娘邀请链接" aria-label="复制本页的看板娘邀请链接">' + icons.share + '分享</button>' +
-      '      <button class="l2d-close" type="button" aria-label="收起对话框">' + icons.close + '</button>' +
+      '      <div class="l2d-head-btns">' +
+      '        <button class="l2d-fold" type="button" title="折成静伴光带" aria-label="折成静伴光带">' + icons.fold + '</button>' +
+      '        <button class="l2d-share" type="button" title="复制本页的看板娘邀请链接" aria-label="复制本页的看板娘邀请链接">' + icons.share + '</button>' +
+      '        <button class="l2d-close" type="button" title="收起手札" aria-label="收起对话框">' + icons.close + '</button>' +
+      '      </div>' +
       '    </div>' +
       '    <div class="l2d-log" role="log" aria-label="对话记录" aria-live="polite"></div>' +
       '    <div class="l2d-notice" role="status" hidden></div>' +
-      '    <div class="l2d-quick" role="group" aria-label="快捷操作">' +
-      '      <button type="button" data-quick="read">' + icons.book + '<span>挑篇文章</span></button>' +
-      '      <button type="button" data-quick="music">' + icons.music + '<span>听首歌</span></button>' +
-      '      <button type="button" data-quick="theme"></button>' +
+      '    <div class="l2d-wave" aria-hidden="true">' +
+      '      <svg viewBox="0 0 390 20" fill="none">' +
+      '        <path class="l2d-wave-a" d="M0 10 Q 32 2, 65 10 T 130 10 T 195 10 T 260 10 T 325 10 T 390 10"/>' +
+      '        <path class="l2d-wave-b" d="M0 11 Q 48 19, 96 11 T 192 11 T 288 11 T 390 11"/>' +
+      '      </svg>' +
       '    </div>' +
-      '    <form class="l2d-form">' +
-      '      <input class="l2d-input" type="text" maxlength="120" autocomplete="off" enterkeyhint="send" placeholder="和风月聊点什么…" aria-label="对风月说的话">' +
-      '      <button class="l2d-send" type="submit" aria-label="发送">' + icons.send + '</button>' +
-      '    </form>' +
       '  </div>' +
+      '  <form class="l2d-form">' +
+      '    <input class="l2d-input" type="text" maxlength="120" autocomplete="off" enterkeyhint="send" placeholder="在手札里写一句给风月…" aria-label="对风月说的话">' +
+      '    <button class="l2d-send" type="submit" aria-label="发送"><span>寄出</span><i aria-hidden="true">✦</i></button>' +
+      '  </form>' +
       '</section>' +
       '<button class="l2d-trigger" type="button" hidden title="和风月聊聊" aria-label="和风月聊天" aria-controls="l2d-chat">' +
       '  <span class="l2d-avatar" aria-hidden="true"></span><span class="l2d-label">聊聊</span>' +
@@ -733,6 +793,12 @@
     el.head = root.querySelector('.l2d-head');
     el.hit = root.querySelector('.l2d-hit');
     el.bubble = root.querySelector('.l2d-bubble');
+    el.paper = root.querySelector('.l2d-paper');
+    el.moodPill = root.querySelector('.l2d-mood-pill');
+    el.wave = root.querySelector('.l2d-wave');
+    el.ambient = root.querySelector('.l2d-ambient');
+    el.ambientTitle = root.querySelector('.l2d-ambient-title');
+    el.ambientSub = root.querySelector('.l2d-ambient-sub');
     el.log = root.querySelector('.l2d-log');
     el.log.addEventListener('scroll', function () {
       followLog = el.log.scrollHeight - el.log.scrollTop - el.log.clientHeight < 24;
@@ -741,6 +807,7 @@
     el.sub = root.querySelector('.l2d-sub');
     el.notice = root.querySelector('.l2d-notice');
     el.quick = root.querySelector('.l2d-quick');
+    el.pat = el.quick.querySelector('[data-quick=pat]');
     el.read = el.quick.querySelector('[data-quick=read]');
     el.music = el.quick.querySelector('[data-quick=music]');
     el.theme = el.quick.querySelector('[data-quick=theme]');
@@ -748,32 +815,43 @@
     el.form = root.querySelector('.l2d-form');
     el.input = root.querySelector('.l2d-input');
     el.send = root.querySelector('.l2d-send');
+    el.fold = root.querySelector('.l2d-fold');
     el.close = root.querySelector('.l2d-close');
     el.trigger = root.querySelector('.l2d-trigger');
 
     el.hit.setAttribute('aria-controls', 'l2d-chat');
     el.hit.setAttribute('aria-expanded', 'false');
     el.invite.addEventListener('click', onPoke);
+    el.fold.addEventListener('click', foldToAmbient);
     root.querySelector('.l2d-share').addEventListener('click', shareChat);
+    root.querySelector('.l2d-ambient-open').addEventListener('click', function () { openBubble(); });
+    root.querySelector('.l2d-ambient-close').addEventListener('click', function (e) {
+      e.stopPropagation();
+      closeAmbient(true);
+    });
+    el.ambient.addEventListener('click', function (e) {
+      if (e.target.closest('.l2d-ambient-close')) return;
+      openBubble();
+    });
+    el.pat.addEventListener('click', onPat);
     el.read.addEventListener('click', recommendPost);
     el.theme.addEventListener('click', function () {
       runTool('set_theme', { mode: isDark() ? 'light' : 'dark' });
       react('nod');
     });
     el.music.addEventListener('click', function () {
-      var playing = window.__mp && !window.__mp.audio.paused;
+      bindMusicSync();
+      var playing = window.__mp && window.__mp.audio && !window.__mp.audio.paused;
       if (runTool('control_music', { action: playing ? 'pause' : 'play' })) {
         react(playing ? 'nod' : 'hum');
+        setTimeout(syncShortcuts, 120);
       } else showNotice('歌单还没准备好，稍后再试试。');
     });
     new MutationObserver(syncShortcuts).observe(document.documentElement, {
       attributes: true, attributeFilter: ['data-theme']
     });
-    var player = window.__mp && window.__mp.audio;
-    if (player) {
-      player.addEventListener('play', syncShortcuts);
-      player.addEventListener('pause', syncShortcuts);
-    }
+    bindMusicSync();
+    syncShortcuts();
     if (STATE.history.length) rebuildLog();
 
     el.hit.addEventListener('click', onPoke);
@@ -833,9 +911,48 @@
   }
 
   function syncShortcuts() {
+    if (!el.theme || !el.music) return;
+    bindMusicSync();
     var dark = isDark();
-    el.theme.innerHTML = (dark ? icons.sun : icons.moon) + '<span>' + (dark ? '切到白天' : '切到夜间') + '</span>';
-    el.music.querySelector('span').textContent = window.__mp && !window.__mp.audio.paused ? '暂停音乐' : '听首歌';
+    var themeLabel = dark ? '白天' : '月夜';
+    el.theme.innerHTML = (dark ? icons.sun : icons.moon) + '<span class="l2d-tip">' + themeLabel + '</span>';
+    el.theme.setAttribute('aria-label', dark ? '切到白天' : '切到夜间');
+
+    var ctx = pageContext();
+    var playing = ctx.playing;
+    var song = ctx.song;
+    var musicLabel = playing ? '暂停歌' : '听首歌';
+    el.music.querySelector('.l2d-tip').textContent = musicLabel;
+    el.music.setAttribute('aria-label', playing ? '暂停音乐' : '听首歌');
+    el.music.classList.toggle('is-active', playing);
+
+    var mood = 'idle';
+    var pill = '✦ 在窗边';
+    var sub = '风月守在窗边';
+    if (STATE.busy) {
+      mood = 'think';
+      pill = STATE.speaking ? '✦ 回复中' : '✦ 思考中';
+      sub = STATE.speaking ? '风月正在落笔…' : '风月正在想…';
+    } else if (patMoodTimer) {
+      mood = 'pat';
+      pill = '♡ 轻声回应';
+      sub = playing && song ? ('风月守在窗边 · 《' + song + '》') : '风月守在窗边';
+    } else if (playing) {
+      mood = 'music';
+      pill = '♪ 伴听中';
+      sub = song ? ('风月守在窗边 · 《' + song + '》') : '风月守在窗边 · 音乐伴听';
+    }
+    if (el.paper) el.paper.setAttribute('data-mood', mood);
+    if (el.moodPill) el.moodPill.textContent = pill;
+    if (el.sub) el.sub.textContent = sub;
+    if (el.wave) el.wave.classList.toggle('is-playing', playing);
+    if (el.ambient) {
+      el.ambient.classList.toggle('is-playing', playing);
+      el.ambientTitle.textContent = playing ? '风月 · 正在伴听' : '风月 · 守在窗边';
+      el.ambientSub.textContent = playing
+        ? ('♪ ' + (song || '轻柔伴听中') + ' ∿∿∿')
+        : '轻点展开汐月手札';
+    }
   }
 
   var noticeTimer = 0;
@@ -889,10 +1006,15 @@
       var card = document.createElement('a');
       card.className = 'l2d-post';
       card.href = post.url;
-      card.textContent = post.title;
-      card.insertAdjacentHTML('beforeend', icons.send);
+      var left = document.createElement('span');
+      left.className = 'l2d-post-left';
+      left.insertAdjacentHTML('beforeend', icons.book);
+      left.appendChild(document.createTextNode(post.title));
+      card.appendChild(left);
+      card.insertAdjacentHTML('beforeend', icons.arrow);
       el.log.appendChild(card);
-      el.read.querySelector('span').textContent = '换一篇';
+      el.read.querySelector('.l2d-tip').textContent = '换一篇';
+      el.read.setAttribute('aria-label', '换一篇文章');
       scrollLog();
       react('tilt');
     } catch (err) {
@@ -906,8 +1028,17 @@
   }
 
   var closeTimer = 0;
+  var ambientTimer = 0;
+
   function openBubble() {
     clearTimeout(closeTimer);
+    clearTimeout(ambientTimer);
+    if (STATE.ambient) {
+      STATE.ambient = false;
+      el.ambient.classList.remove('is-open');
+      el.ambient.hidden = true;
+      el.root.classList.remove('has-ambient');
+    }
     STATE.open = true;
     syncShortcuts();
     el.root.classList.add('has-chat');
@@ -932,6 +1063,43 @@
     closeTimer = setTimeout(function () {
       el.bubble.hidden = true;
       el.root.classList.remove('has-chat');
+      updatePlacement();
+      if (restoreFocus) (el.trigger.hidden ? el.hit : el.trigger).focus({ preventScroll: true });
+    }, reduced.matches ? 0 : 180);
+  }
+
+  function foldToAmbient() {
+    STATE.interacted = true;
+    STATE.open = false;
+    STATE.ambient = true;
+    el.hit.setAttribute('aria-expanded', 'false');
+    el.bubble.classList.remove('is-open');
+    el.bubble.inert = true;
+    showNotice('');
+    syncShortcuts();
+    clearTimeout(closeTimer);
+    clearTimeout(ambientTimer);
+    closeTimer = setTimeout(function () {
+      el.bubble.hidden = true;
+      el.root.classList.remove('has-chat');
+      if (!STATE.ambient) return;
+      el.root.classList.add('has-ambient');
+      el.ambient.hidden = false;
+      updatePlacement();
+      requestAnimationFrame(function () {
+        if (!STATE.ambient) return;
+        el.ambient.classList.add('is-open');
+      });
+    }, reduced.matches ? 0 : 160);
+  }
+
+  function closeAmbient(restoreFocus) {
+    STATE.ambient = false;
+    el.ambient.classList.remove('is-open');
+    clearTimeout(ambientTimer);
+    ambientTimer = setTimeout(function () {
+      el.ambient.hidden = true;
+      el.root.classList.remove('has-ambient');
       updatePlacement();
       if (restoreFocus) (el.trigger.hidden ? el.hit : el.trigger).focus({ preventScroll: true });
     }, reduced.matches ? 0 : 180);
@@ -1022,10 +1190,16 @@
     el.log.scrollTop = el.log.scrollHeight;
   }
 
-  function pushMsg(role, text, ephemeral) {
+  function pushMsg(role, text, ephemeral, metaLabel) {
     var wrap = document.createElement('div');
     wrap.className = 'l2d-msg ' + (role === 'user' ? 'is-me' : 'is-her') +
       (ephemeral ? ' is-ephemeral' : '');
+    if (role !== 'user') {
+      var meta = document.createElement('div');
+      meta.className = 'l2d-meta';
+      meta.textContent = metaLabel || '✦ 轻声说';
+      wrap.appendChild(meta);
+    }
     var body = document.createElement('div');
     body.className = 'l2d-say';
     wrap.appendChild(body);
@@ -1044,14 +1218,14 @@
 
      ephemeral 的不会进 STATE.history，也不会进会话存储。点她一下、
      摸她一下蹦出来的那句话，不算聊天——下次发消息前会被清掉。 */
-  function say(text, ephemeral) {
+  function say(text, ephemeral, metaLabel) {
     el.live = null;
     if (ephemeral) {
       /* 连点几下只留最新一句，不堆 */
       var old = el.log.querySelectorAll('.is-ephemeral');
       for (var i = 0; i < old.length; i++) old[i].remove();
     }
-    return pushMsg('assistant', text, ephemeral);
+    return pushMsg('assistant', text, ephemeral, metaLabel);
   }
 
   /* 她动过手的痕迹，一行小胶囊。
@@ -1128,7 +1302,7 @@
     if (!STATE.open) {
       openBubble();
       if (!STATE.busy && (!el.log.children.length || el.log.querySelector('.is-ephemeral'))) {
-        say(contextLine(), true);
+        say(contextLine(), true, '✦ 轻声迎上来');
       }
       if (!STATE.busy) react('welcome');
     } else if (!STATE.busy) {
@@ -1157,11 +1331,11 @@
 
      拖动和点击靠位移阈值分开：超过 4px 才算拖，否则还是点击。
      拖过之后的那个 click 必须吞掉，不然一松手就弹出气泡。 */
-  // 桌面聊天窗在人物左侧。拖到最左、最上时仍要能看到输入框和头顶入口。
+  // 桌面聊天窗（含左缘侧畔星链）在人物左侧。拖到最左、最上时仍要能看到星链、输入框和头顶入口。
   function clampPos(x, y) {
     var w = el.root.offsetWidth;
-    var maxX = Math.max(0, window.innerWidth - w * .86 - 388);
-    var maxY = Math.max(0, window.innerHeight - Math.max(el.root.offsetHeight + 112, 536));
+    var maxX = Math.max(0, window.innerWidth - w * .88 - 462);
+    var maxY = Math.max(0, window.innerHeight - Math.max(el.root.offsetHeight + 112, 566));
     return {
       x: Math.min(Math.max(0, x), maxX),
       y: Math.min(Math.max(0, y), maxY)
@@ -1267,7 +1441,8 @@
     clearTimeout(hoverTimer);
 
     if (!STATE.open) openBubble();
-    say(pick(PATS), true);
+    say(pick(PATS), true, '♡ 轻声回应');
+    flashPatMood();
     react(Math.random() < 0.55 ? 'happy' : 'shy');
 
     /* 不抢焦点：摸头是顺手一下，不是要跟她说话。 */
@@ -1566,7 +1741,7 @@
     /* 思考等待首字期间不动嘴，收到流式正文后再开启 speaking；结束时统一收口。 */
     if (!b) STATE.speaking = false;
     el.send.disabled = b;
-    el.sub.textContent = b ? '正在想…' : '守在角落的风月';
+    syncShortcuts();
   }
 
   var tabId='';
@@ -1713,8 +1888,9 @@
         var d = j.choices && j.choices[0] && j.choices[0].delta;
         var t = d && d.content;
         if (t) {
-          if (!STATE.speaking) el.sub.textContent = '正在回复…';
+          var firstChunk = !STATE.speaking;
           STATE.speaking = true;
+          if (firstChunk) syncShortcuts();
           full += t;
           if (el.live) {
             renderRich(el.live, stripAct(full));
@@ -1774,7 +1950,7 @@
     if (!content) return false;
     var bounds = content.getBoundingClientRect();
     var modelBox = el.root.getBoundingClientRect();
-    var left = withBubble ? modelBox.right - modelBox.width * .86 - 372 : modelBox.left;
+    var left = withBubble ? modelBox.right - modelBox.width * .88 - 456 : modelBox.left;
     return bounds.top < modelBox.bottom && bounds.bottom > modelBox.top - 48 &&
       bounds.left < modelBox.right && bounds.right > left;
   }
@@ -1783,7 +1959,8 @@
     if (!el.root || drag.on) return;
     var host = document.getElementById('blog-info');
     if (host && el.trigger.parentNode !== host) host.prepend(el.trigger);
-    var parked = !(STATE.open && STATE.interacted) && shouldPark(false);
+    var active = (STATE.open || STATE.ambient) && STATE.interacted;
+    var parked = !active && shouldPark(false);
     if (STATE.open && !STATE.interacted && (parked || shouldPark(true))) closeBubble();
     var changed = parked !== el.root.classList.contains('is-parked');
     el.root.classList.toggle('is-parked', parked);
@@ -1853,6 +2030,8 @@
     }
     if (!el.root || openInvitation()) return;
     if (STATE.open) closeBubble();
+    if (STATE.ambient && document.body.classList.contains('music-page')) closeAmbient();
+    syncShortcuts();
     schedulePlacement();
   });
 })();
