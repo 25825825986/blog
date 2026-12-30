@@ -1228,19 +1228,19 @@ inject:
   # iOS 添加到主屏幕时的图标。Safari 不看 favicon，只认这个尺寸。
   - <link rel="apple-touch-icon" sizes="180x180" href="/img/apple-touch-icon.png">
   # 背景音按钮样式
-  - <link rel="stylesheet" href="/css/bg-noise.css?v=20261221a">
+  - <link rel="stylesheet" href="/css/bg-noise.css?v=20261230a">
   # 背景图预加载：#web_bg 的背景写在 inline style 上，浏览器要解析完样式才发现它，
   # 提前声明可以早点开始下载。但它是纯装饰层，不参与首屏文字渲染，
   # 所以优先级必须给 low —— 用 high 会跟阻塞渲染的 CSS 抢带宽，反而拖慢首次绘制。
   # 背景图不再 preload：它只是装饰层，preload 会让夜间访客白下 153KB 的白天图（CSS 随后又换成夜间图）。让 CSS 自己按主题取，只下当前用的那张。
   # 侧边栏与全站自定义样式
-  - <link rel="stylesheet" href="/css/custom.css?v=20261227a">
+  - <link rel="stylesheet" href="/css/custom.css?v=20261230a">
   # 音乐播放器与沉浸页样式（放在 custom.css 之后，避免 div#page 与导航栏规则反向覆盖）
-  - <link rel="stylesheet" href="/css/music.css?v=20261230d">
+  - <link rel="stylesheet" href="/css/music.css?v=20261230e">
   # 装饰层样式（星空 / 日光动效 / 星尘涟漪 / 笔尖光标 / 全站微动效）
-  - <link rel="stylesheet" href="/css/effects.css?v=20261227a">
+  - <link rel="stylesheet" href="/css/effects.css?v=20261230a">
   # 侧边栏时间卡片样式（用到 custom.css 里的设计令牌，必须排在它后面）
-  - <link rel="stylesheet" href="/css/clock-card.css?v=20261221a">
+  - <link rel="stylesheet" href="/css/clock-card.css?v=20261230a">
   # 右下角看板娘（样式；脚本在 bottom 段，首屏后才拉模型）
   - <link rel="stylesheet" href="/css/live2d.css?v=20261229b">
   bottom:

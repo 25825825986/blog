@@ -4,14 +4,14 @@
   --dock-width: 56px;
   --dock-vh: 100vh;
   --dock-motion: .19s cubic-bezier(.4, 0, .2, 1);
-  --dock-surface: 247, 252, 255;
-  --dock-ink: #142e43;
-  --dock-muted: #354f60;
-  --dock-control: rgba(20, 63, 90, .84);
-  --dock-accent: #096aa8;
-  --dock-soft: rgba(12, 107, 167, .1);
-  --dock-rim: rgba(255, 255, 255, .54);
-  --dock-shadow: rgba(17, 48, 73, .16);
+  --dock-surface: 248, 252, 255;
+  --dock-ink: #132436;
+  --dock-muted: rgba(19, 44, 72, 0.66);
+  --dock-control: rgba(19, 52, 86, .84);
+  --dock-accent: #2279cb;
+  --dock-soft: rgba(73, 177, 245, .14);
+  --dock-rim: rgba(255, 255, 255, .82);
+  --dock-shadow: rgba(18, 50, 92, .20);
   position: fixed;
   z-index: 999;
   left: 0;
@@ -27,11 +27,11 @@
   width: var(--dock-width);
   height: 56px;
   border-radius: var(--radius-pill, 999px);
-  background-color: rgba(var(--dock-surface), .34);
-  -webkit-backdrop-filter: blur(12px) saturate(125%);
-  backdrop-filter: blur(12px) saturate(125%);
+  background-color: rgba(var(--dock-surface), .58);
+  -webkit-backdrop-filter: blur(18px) saturate(168%);
+  backdrop-filter: blur(18px) saturate(168%);
   border: 1px solid var(--dock-rim);
-  box-shadow: inset 0 1px rgba(255, 255, 255, .15), 0 5px 18px -4px var(--dock-shadow);
+  box-shadow: inset 0 1px rgba(255, 255, 255, .86), 0 8px 22px -6px var(--dock-shadow);
   overflow: hidden;
   cursor: grab;
   user-select: none;
@@ -45,14 +45,15 @@
 
 html[data-theme="dark"] .music-dock,
 .dark .music-dock {
-  --dock-surface: 23, 38, 56;
-  --dock-ink: #f1f8ff;
-  --dock-muted: #c0d4e6;
-  --dock-control: rgba(213, 235, 255, .86);
-  --dock-accent: #91daff;
-  --dock-soft: rgba(146, 213, 255, .13);
-  --dock-rim: rgba(219, 241, 255, .21);
-  --dock-shadow: rgba(0, 7, 18, .42);
+  --dock-surface: 28, 31, 37;
+  --dock-ink: #eef5fc;
+  --dock-muted: rgba(226, 234, 244, 0.70);
+  --dock-control: rgba(226, 238, 250, .86);
+  --dock-accent: #82d4ff;
+  --dock-soft: rgba(126, 200, 250, .14);
+  --dock-rim: rgba(255, 255, 255, .16);
+  --dock-shadow: rgba(0, 0, 0, .48);
+  box-shadow: inset 0 1px rgba(255, 255, 255, .14), 0 10px 26px -6px var(--dock-shadow);
 }
 
 .music-dock:focus-within {

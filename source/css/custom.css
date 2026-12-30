@@ -29,27 +29,44 @@
  *   17. 响应式微调
  * ========================================================================== */
 
-/* ── 1. 设计令牌 ────────────────────────────────────────────────────────── */
+/* ── 1. 设计令牌（晴空鲸月 · 晶透手札风 v1.0，详见仓库 STYLE_GUIDE.md）── */
 :root {
-  /* 主色（Butterfly 5.x 未暴露 --theme-color，这里补一份供本站样式使用） */
+  /* 字体分工：诗意展示栈用于站名与大标题，正文保持无衬线 */
+  --font-poetic: "STKaiti", "Kaiti SC", "KaiTi", "Songti SC", Georgia, serif;
+
+  /* 主色与极光渐变体系（晴空青 → 星河紫） */
   --theme-color: #49b1f5;
   --theme-color-rgb: 73, 177, 245;
-  --theme-strong: #2f96e0;          /* 主色压深一档，用于文字/描边 */
-  --theme-accent: #2f96e0;          /* 主色文字（暗色模式下提亮，见 §16） */
-  --theme-soft: rgba(73, 177, 245, 0.12);
+  --theme-strong: #2279cb;          /* 主色压深一档，用于文字/描边 */
+  --theme-accent: #2279cb;          /* 主色文字（暗色模式下提亮，见 §16） */
+  --aurora-a: #49b1f5;
+  --aurora-b: #7b84f0;
+  --aurora-grad: linear-gradient(135deg, #49b1f5 0%, #7b84f0 100%);
+  --aurora-line: linear-gradient(90deg, #49b1f5 0%, #7b84f0 70%, rgba(184, 152, 255, 0.25) 100%);
+  --theme-soft: rgba(73, 177, 245, 0.13);
   --theme-softer: rgba(73, 177, 245, 0.07);
   --on-theme: #fff;
 
-  /* 主题把「伪元素高亮色」定成橙红 #ff7242，用在归档年份节点、timeline 标签的
-     圆点上，和全站天蓝是两个色系。统一收回主色。 */
+  /* 语义墨色（日间带青蓝冷调，夜间温和冷白） */
+  --ink-primary: #132436;
+  --ink-secondary: rgba(19, 44, 72, 0.68);
+  --ink-muted: rgba(19, 44, 72, 0.48);
+
+  /* 主题把「伪元素高亮色」定成橙红 #ff7242，统一收回主色。 */
   --pseudo-hover: var(--theme-color);
 
-  /* 卡片表面（半透明 + 轻磨砂，压在背景图上更通透） */
-  --trans-light: rgba(255, 255, 255, 0.64);
-  --trans-dark: rgba(24, 26, 30, 0.60);
-  --surface-border: 1px solid rgba(255, 255, 255, 0.55);
-  --border-style: 1px solid rgba(30, 34, 40, 0.08);
-  --backdrop-filter: blur(18px) saturate(165%);
+  /* 玻璃表面三层体系：日间晴空折射玻璃，夜间保持静谧墨黑曜石磨砂（见 §16） */
+  --trans-light: linear-gradient(155deg, rgba(250, 253, 255, 0.72) 0%, rgba(238, 247, 255, 0.58) 56%, rgba(245, 240, 255, 0.66) 100%);
+  --trans-dark: rgba(24, 26, 30, 0.62);
+  --glass-l2-bg: linear-gradient(155deg, rgba(248, 253, 255, 0.70) 0%, rgba(236, 247, 255, 0.58) 56%, rgba(244, 240, 255, 0.64) 100%);
+  --glass-l2-border: rgba(255, 255, 255, 0.86);
+  --glass-l3-bg: radial-gradient(circle at 30% 26%, rgba(255, 255, 255, 0.86), rgba(234, 246, 255, 0.58));
+  --glass-l3-border: rgba(255, 255, 255, 0.90);
+  --glass-l3-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.96), 0 10px 24px -8px rgba(18, 50, 92, 0.24);
+  --surface-border: 1px solid rgba(255, 255, 255, 0.80);
+  --border-style: 1px solid rgba(255, 255, 255, 0.80);
+  --glass-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.94), inset 0 0 32px rgba(154, 210, 255, 0.12), 0 14px 36px -14px rgba(18, 48, 88, 0.16);
+  --backdrop-filter: blur(18px) saturate(168%);
 
   /* 圆角梯度 */
   --radius-sm: 10px;
@@ -169,9 +186,11 @@ button:focus-visible,
   color: #1e2b3a;
   text-shadow: 0 0 20px rgba(255, 255, 255, 0.88), 0 0 4px rgba(255, 255, 255, 0.95);
 }
-#page-site-info #site-title {
+#page-site-info #site-title,
+#page-header #site-title {
+  font-family: var(--font-poetic);
   font-weight: 600;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.08em;
 }
 
 /* ── 4. 顶部导航（磨砂改版）──────────────────────────────────────────────── */
@@ -268,8 +287,10 @@ button:focus-visible,
   box-shadow: 0 0 0 1px rgba(245, 236, 216, 0.3), 0 0 16px rgba(245, 236, 216, 0.2);
 }
 #nav #blog-info .site-name {
+  font-family: var(--font-poetic);
+  font-size: 1.15em;
   font-weight: 700;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.06em;
 }
 
 /* 菜单项：胶囊 hover，替掉默认的纯文字变色 */
@@ -358,14 +379,14 @@ button:focus-visible,
   display: none;
 }
 
-/* 滚动后的常驻导航：近实底 + 发丝线 + 轻投影（磨砂按能力保留） */
+/* 滚动后的常驻导航：L2 晶透玻璃 + 顶/底细缘发丝线 */
 #page-header.nav-fixed #nav,
 #page-header.not-top-img #nav {
-  background: rgba(255, 255, 255, 0.82) !important;
-  -webkit-backdrop-filter: var(--backdrop-filter);
-  backdrop-filter: var(--backdrop-filter);
-  border-bottom: 1px solid rgba(30, 34, 40, 0.07);
-  box-shadow: 0 2px 14px rgba(30, 34, 40, 0.06) !important;
+  background: var(--glass-l2-bg) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(172%);
+  backdrop-filter: blur(22px) saturate(172%);
+  border-bottom: 1px solid var(--glass-l2-border);
+  box-shadow: 0 4px 20px -6px rgba(18, 48, 88, 0.12) !important;
 }
 #page-header.nav-fixed #nav .menus_items .menus_item > a.site-page:hover,
 #page-header.nav-fixed #nav .menus_items .menus_item > span.site-page:hover,
@@ -425,7 +446,7 @@ button:focus-visible,
   backdrop-filter: var(--backdrop-filter);
   border: var(--border-style);
   border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--glass-shadow);
   overflow: hidden;
   transition: transform 0.35s var(--ease), box-shadow 0.35s var(--ease),
     border-color 0.35s var(--ease);
@@ -444,15 +465,17 @@ button:focus-visible,
 }
 /* 标题 */
 #recent-posts .recent-post-item .article-title {
-  font-weight: 700;
+  font-family: var(--font-poetic);
+  font-weight: 600;
+  letter-spacing: 0.04em;
   transition: color 0.25s var(--ease);
 }
 #recent-posts .recent-post-item:hover .article-title {
-  color: var(--theme-color);
+  color: var(--theme-accent);
 }
 /* 元信息 */
 #recent-posts .recent-post-item .article-meta-wrap {
-  color: #7a8290;
+  color: var(--ink-secondary);
 }
 
 /* ── 7. 侧边栏卡片 ──────────────────────────────────────────────────────── */
@@ -462,21 +485,21 @@ button:focus-visible,
   backdrop-filter: var(--backdrop-filter);
   border: var(--border-style);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--glass-shadow);
   transition: box-shadow 0.3s var(--ease), border-color 0.3s var(--ease);
 }
 #aside-content .card-widget:hover {
   box-shadow: var(--shadow-md);
 }
 
-/* 卡片小标题：图标块 + 文字，统一样式 */
+/* 卡片小标题：圆形轻极光徽章 + 极细底丝线 */
 #aside-content .card-widget .item-headline {
   display: flex;
   align-items: center;
   gap: 8px;
   padding-bottom: 10px;
   margin-bottom: 12px;
-  border-bottom: 1px dashed rgba(var(--theme-color-rgb), 0.28);
+  border-bottom: 1px solid rgba(var(--theme-color-rgb), 0.16);
   font-weight: 700;
 }
 #aside-content .card-widget .item-headline i {
@@ -485,9 +508,9 @@ button:focus-visible,
   justify-content: center;
   width: 26px;
   height: 26px;
-  border-radius: 8px;
-  background: var(--theme-soft);
-  color: var(--theme-color);
+  border-radius: 50%;
+  background: linear-gradient(135deg, rgba(73, 177, 245, 0.18), rgba(146, 134, 246, 0.16));
+  color: var(--theme-accent);
   font-size: 0.85em;
 }
 
@@ -496,10 +519,13 @@ button:focus-visible,
   margin-bottom: 8px;
 }
 #aside-content .card-info .author-info-name {
-  font-weight: 700;
+  font-family: var(--font-poetic);
+  font-size: 1.48em;
+  letter-spacing: 0.06em;
+  font-weight: 600;
 }
 #aside-content .card-info .author-info-description {
-  color: #7a8290;
+  color: var(--ink-secondary);
   font-size: 0.9em;
 }
 #aside-content .card-info .site-data a {
@@ -529,11 +555,11 @@ button:focus-visible,
   background: var(--theme-soft);
 }
 
-/* 公告卡：主色描边 + 柔和底，替掉原来偏硬的小标签观感 */
+/* 公告卡：收回常规统一边框，只保留顶部极淡光晕，不再抢过作者卡与时光卡 */
 #aside-content .card-announcement {
-  border: 1px solid rgba(var(--theme-color-rgb), 0.28);
+  border: var(--border-style);
   background:
-    linear-gradient(180deg, var(--theme-softer), transparent 60%),
+    radial-gradient(ellipse 80% 55% at 15% 0%, rgba(var(--theme-color-rgb), 0.10), transparent 72%),
     var(--trans-light);
 }
 #aside-content .card-announcement .announcement_content {
@@ -651,12 +677,14 @@ button:focus-visible,
 }
 #pagination .pagination > *:not(.space):hover {
   transform: translateY(-2px);
-  background: var(--theme-color);
+  background: var(--aurora-grad);
+  border-color: transparent;
   color: var(--on-theme);
   box-shadow: var(--shadow-theme);
 }
 #pagination .pagination .current {
-  background: var(--theme-color) !important;
+  background: var(--aurora-grad) !important;
+  border-color: transparent !important;
   color: var(--on-theme) !important;
   box-shadow: var(--shadow-theme);
 }
@@ -745,12 +773,13 @@ div#category {
   backdrop-filter: var(--backdrop-filter);
   border: var(--border-style);
   border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--glass-shadow);
 }
 
 /* 文章标题与元信息 */
 #post-info .post-title {
-  letter-spacing: 0.01em;
+  font-family: var(--font-poetic);
+  letter-spacing: 0.04em;
 }
 #post-info #post-meta .post-meta-label {
   opacity: 0.85;
@@ -763,11 +792,23 @@ div#category {
   color: var(--theme-color);
 }
 
-/* 正文标题：给 h2 加主色竖条，层次更清晰 */
+/* 正文标题：h2 改用圆润极光青紫细竖条 + 楷韵标题 */
 #article-container h2 {
-  padding-left: 12px;
-  border-left: 4px solid var(--theme-color);
-  border-radius: 2px;
+  position: relative;
+  padding-left: 15px;
+  border-left: 0;
+  font-family: var(--font-poetic);
+  letter-spacing: 0.04em;
+}
+#article-container h2::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 4px;
+  bottom: 4px;
+  width: 3px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, var(--aurora-a), var(--aurora-b));
 }
 
 /* 引用块 */
@@ -924,7 +965,7 @@ div#category {
 /* 顶部统计行 */
 .tag-cloud-list .tag-cloud-meta {
   margin: 0 0 6px;
-  color: #8b95a3;
+  color: var(--ink-muted);
   font-size: 0.82rem;
   letter-spacing: 0.02em;
 }
@@ -992,7 +1033,7 @@ div#category {
 .tag-cloud-list a.tag-cloud-item .tag-cloud-item__count {
   margin-left: auto;
   flex: none;
-  color: #97a1af;
+  color: var(--ink-muted);
   font-size: 0.78rem;
   font-variant-numeric: tabular-nums;
   transition: color 0.25s var(--ease);
@@ -1018,26 +1059,91 @@ div#category {
   color: rgba(255, 255, 255, 0.45);
 }
 
-/* ── 12.5 搜索弹层 ──────────────────────────────────────────────────────── */
-/* 主题给的是实色 var(--search-bg)（浅色 #f6f8fa），压在全屏底图上像一块白板，
-   和周围磨砂卡片不是一套。这里换成同样的半透明 + 模糊，输入框单独留更实的白底。 */
+/* ── 12.5 搜索弹层（去虚线剪刀 ✂ + L2 晶透异形浮层 + 胶囊输入框）──────── */
 .search-dialog {
-  background: rgba(255, 255, 255, 0.74);
-  -webkit-backdrop-filter: var(--backdrop-filter);
-  backdrop-filter: var(--backdrop-filter);
-  border: var(--border-style);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-lg);
+  padding: 22px 24px 24px;
+  background: var(--glass-l2-bg);
+  -webkit-backdrop-filter: blur(22px) saturate(172%);
+  backdrop-filter: blur(22px) saturate(172%);
+  border: 1px solid var(--glass-l2-border);
+  border-radius: 26px 12px 26px 20px;
+  box-shadow: var(--glass-shadow), var(--shadow-lg);
+}
+.search-dialog .search-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 10px;
+  margin-bottom: 6px;
+}
+.search-dialog .search-nav .search-dialog-title {
+  flex: none;
+  font-family: var(--font-poetic);
+  font-size: 1.28em;
+  letter-spacing: 0.08em;
+  color: var(--ink-primary);
+}
+.search-dialog .search-nav .search-close-button {
+  flex: 0 0 28px;
+  position: static;
+  float: none;
+  width: 28px;
+  max-width: 28px;
+  height: 28px;
+  padding: 0;
+  margin-left: auto;
+  border-radius: 50%;
+  display: inline-grid;
+  place-items: center;
+  text-align: center;
+  line-height: 1;
+  font-size: 14px;
+  background: rgba(255, 255, 255, 0.54);
+  border: 1px solid var(--glass-l2-border);
+  color: var(--ink-secondary);
+  transition: color 0.2s var(--ease), border-color 0.2s var(--ease), background-color 0.2s var(--ease);
+}
+.search-dialog .search-nav .search-close-button:hover {
+  color: var(--theme-accent);
+  border-color: var(--theme-accent);
+  background: var(--theme-soft);
 }
 .search-dialog .local-search-input input {
-  background: rgba(255, 255, 255, 0.9);
+  background: rgba(255, 255, 255, 0.64);
+  border: 1px solid rgba(255, 255, 255, 0.88);
   border-radius: var(--radius-pill);
+  padding: 9px 18px;
+  color: var(--ink-primary);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92), 0 6px 18px -8px rgba(18, 52, 96, 0.14);
+  transition: border-color 0.2s var(--ease), box-shadow 0.2s var(--ease);
+}
+.search-dialog .local-search-input input:focus {
+  border-color: var(--aurora-a);
+  box-shadow: 0 0 0 3px rgba(var(--theme-color-rgb), 0.18);
+}
+/* 彻底隐藏 Butterfly 默认虚线剪刀 hr，改用极光渐隐丝线 */
+.search-dialog hr {
+  border: 0;
+  height: 1px;
+  margin: 16px 0 8px;
+  background: linear-gradient(90deg, transparent, rgba(var(--theme-color-rgb), 0.34), rgba(146, 134, 246, 0.28), transparent);
+}
+.search-dialog hr::before {
+  display: none !important;
+  content: none !important;
 }
 [data-theme="dark"] .search-dialog {
-  background: rgba(24, 26, 30, 0.78);
+  background: var(--glass-l2-bg);
+  border-color: var(--glass-l2-border);
+}
+[data-theme="dark"] .search-dialog .search-nav .search-close-button:not(:hover) {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.14);
 }
 [data-theme="dark"] .search-dialog .local-search-input input {
-  background: rgba(38, 40, 44, 0.9);
+  background: rgba(34, 37, 44, 0.72);
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
 /* ── 13. 页脚 ───────────────────────────────────────────────────────────── */
@@ -1054,31 +1160,30 @@ div#category {
   color: #fff;
 }
 
-/* ── 14. 右下角悬浮按钮 ─────────────────────────────────────────────────── */
-/* 主题把图标色定义成纯白（$btn-color = #fff），原来的 78% 半透明白底 + 白图标，
-   压在白色卡片上几乎隐形。这里：底色提到接近实白、图标改用主色压深一档，
-   再用描边和阴影把它和卡片分开。 */
+/* ── 14. 右下角悬浮按钮（L3 圆形晶透琉璃珠，与音乐球/侧畔星链同源）──────── */
 #rightside.rightside-show {
-  opacity: 1; /* 主题默认 0.8，整体发灰，叠在卡片上更糊 */
+  opacity: 1;
 }
 #rightside > div > button,
 #rightside > a {
-  width: 42px;
-  height: 42px;
-  border-radius: var(--radius-md);
-  background: rgba(255, 255, 255, 0.96);
-  -webkit-backdrop-filter: var(--backdrop-filter);
-  backdrop-filter: var(--backdrop-filter);
-  border: 1px solid rgba(30, 34, 40, 0.12);
-  box-shadow: 0 6px 20px rgba(7, 17, 27, 0.12);
-  color: var(--theme-strong);
-  transition: transform 0.25s var(--ease), background-color 0.25s var(--ease),
-    color 0.25s var(--ease);
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--glass-l3-bg);
+  -webkit-backdrop-filter: blur(18px) saturate(170%);
+  backdrop-filter: blur(18px) saturate(170%);
+  border: 1px solid var(--glass-l3-border);
+  box-shadow: var(--glass-l3-shadow);
+  color: var(--theme-accent);
+  transition: transform 0.25s var(--ease), background 0.25s var(--ease),
+    border-color 0.25s var(--ease), box-shadow 0.25s var(--ease), color 0.25s var(--ease);
 }
 #rightside > div > button:hover,
 #rightside > a:hover {
   transform: translateY(-2px);
-  background: var(--theme-color);
+  background: var(--aurora-grad);
+  border-color: transparent;
+  box-shadow: 0 8px 22px -4px rgba(var(--theme-color-rgb), 0.46);
   color: var(--on-theme) !important;
 }
 
@@ -1119,13 +1224,26 @@ div#category {
   color: var(--theme-strong);
 }
 
-/* ── 16. 暗色模式 ───────────────────────────────────────────────────────── */
+/* ── 16. 暗色模式（保留静谧墨黑曜石磨砂底色，不染蓝，仅加极细镜面星缘）── */
 [data-theme="dark"] {
   --trans-light: var(--trans-dark);
-  --surface-border: 1px solid rgba(255, 255, 255, 0.08);
-  --border-style: 1px solid rgba(255, 255, 255, 0.08);
-  /* 压深一档的 #2f96e0 在深底上发闷，暗色模式换成提亮版 */
-  --theme-accent: #7ec8fa;
+  --glass-l2-bg: rgba(24, 26, 30, 0.76);
+  --glass-l2-border: rgba(255, 255, 255, 0.12);
+  --glass-l3-bg: radial-gradient(circle at 30% 26%, rgba(44, 48, 56, 0.78), rgba(24, 26, 30, 0.70));
+  --glass-l3-border: rgba(255, 255, 255, 0.16);
+  --glass-l3-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 10px 26px -8px rgba(0, 0, 0, 0.52);
+  --surface-border: 1px solid rgba(255, 255, 255, 0.10);
+  --border-style: 1px solid rgba(255, 255, 255, 0.10);
+  --glass-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.11), 0 16px 40px -14px rgba(0, 0, 0, 0.48);
+  --ink-primary: #eef5fc;
+  --ink-secondary: rgba(232, 238, 246, 0.64);
+  --ink-muted: rgba(232, 238, 246, 0.44);
+  --aurora-a: #78dcff;
+  --aurora-b: #b8a8ff;
+  --aurora-grad: linear-gradient(135deg, #52baff 0%, #9b8cf5 100%);
+  --aurora-line: linear-gradient(90deg, #56c2ff 0%, #a898ff 70%, rgba(184, 152, 255, 0.22) 100%);
+  /* 压深一档的 #2279cb 在深底上发闷，暗色模式换成提亮版 */
+  --theme-accent: #82d4ff;
 }
 /* 暗色下目录当前项：底色提一点，避免和卡片糊在一起 */
 [data-theme="dark"] #aside-content #card-toc .toc-content .toc-link.active {
@@ -1138,26 +1256,29 @@ div#category {
 [data-theme="dark"] div#page,
 [data-theme="dark"] div#tag,
 [data-theme="dark"] div#category,
-[data-theme="dark"] #pagination .pagination > *,
-[data-theme="dark"] #rightside > div > button,
-[data-theme="dark"] #rightside > a {
+[data-theme="dark"] #pagination .pagination > * {
   background: var(--trans-dark);
-  color: rgba(255, 255, 255, 0.85);
+  color: rgba(255, 255, 255, 0.86);
 }
-/* 暗色下悬浮按钮底再压深一档，描边换成浅色，保持和卡片分离 */
-[data-theme="dark"] #rightside > div > button,
-[data-theme="dark"] #rightside > a {
-  background: rgba(28, 30, 34, 0.88);
-  border-color: rgba(255, 255, 255, 0.12);
+[data-theme="dark"] #aside-content .card-announcement {
+  background:
+    radial-gradient(ellipse 80% 55% at 15% 0%, rgba(var(--theme-color-rgb), 0.08), transparent 72%),
+    var(--trans-dark);
+}
+[data-theme="dark"] #rightside > div > button:not(:hover),
+[data-theme="dark"] #rightside > a:not(:hover) {
+  background: var(--glass-l3-bg);
+  border-color: var(--glass-l3-border);
+  color: var(--theme-accent);
 }
 [data-theme="dark"] #aside-content .card-widget .item-headline {
-  border-bottom-color: rgba(var(--theme-color-rgb), 0.35);
+  border-bottom-color: rgba(255, 255, 255, 0.09);
 }
 [data-theme="dark"] #page-header.nav-fixed #nav,
 [data-theme="dark"] #page-header.not-top-img #nav {
-  background: rgba(28, 30, 34, 0.82) !important;
-  border-bottom-color: rgba(255, 255, 255, 0.08);
-  box-shadow: 0 2px 14px rgba(0, 0, 0, 0.35) !important;
+  background: var(--glass-l2-bg) !important;
+  border-bottom-color: rgba(255, 255, 255, 0.09);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.36) !important;
 }
 [data-theme="dark"] #nav .menus_items .menus_item .menus_item_child {
   background: rgba(38, 40, 44, 0.94);

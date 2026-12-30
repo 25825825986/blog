@@ -33,6 +33,11 @@
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.01em;
   color: var(--theme-accent);
+  /* 极光青紫轻渐变，回退色为 var(--theme-accent) */
+  background: var(--aurora-grad, var(--theme-accent));
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
   /* 数字每秒变一次，禁掉选中，避免手滑拖蓝 */
   user-select: none;
 }
@@ -62,20 +67,20 @@
 .clock-card__date {
   text-align: center;
   font-size: 0.84rem;
-  color: #7a8290;
+  color: var(--ink-secondary, #7a8290);
 }
 
 .clock-card__lunar {
   text-align: center;
   font-size: 0.8rem;
-  color: #7a8290;
+  color: var(--ink-secondary, #7a8290);
   letter-spacing: 0.02em;
 }
 
 .clock-card__jieqi {
   text-align: center;
   font-size: 0.76rem;
-  color: #8b93a1;
+  color: var(--ink-muted, #8b93a1);
   letter-spacing: 0.04em;
 }
 
@@ -99,7 +104,7 @@
   width: 0;
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(90deg, rgba(var(--theme-color-rgb), 0.45), var(--theme-color));
+  background: var(--aurora-line, linear-gradient(90deg, rgba(var(--theme-color-rgb), 0.45), var(--theme-color)));
   transition: width 0.8s var(--ease);
 }
 
@@ -109,7 +114,7 @@
   align-items: center;
   justify-content: space-between;
   font-size: 0.76rem;
-  color: #8b93a1;
+  color: var(--ink-muted, #8b93a1);
   letter-spacing: 0.02em;
 }
 

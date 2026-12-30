@@ -24,8 +24,8 @@
   width: 5px;
   height: 5px;
   border-radius: 50%;
-  background: #8fd3c4;
-  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.2);
+  background: #49b1f5;
+  box-shadow: 0 0 6px rgba(73, 177, 245, 0.7), 0 0 0 2px rgba(255, 255, 255, 0.35);
 }
 
 #rightside .noise-btn.is-on svg {
@@ -39,8 +39,8 @@
 
 html[data-theme="dark"] #rightside .noise-btn.is-on::after,
 .dark #rightside .noise-btn.is-on::after {
-  background: #9fe0d0;
-  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.26);
+  background: #78dcff;
+  box-shadow: 0 0 8px rgba(120, 220, 255, 0.75), 0 0 0 2px rgba(0, 0, 0, 0.3);
 }
 
 @media (prefers-reduced-motion: reduce) {

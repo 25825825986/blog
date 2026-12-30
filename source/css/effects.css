@@ -211,8 +211,8 @@ a[href] img {
   transform-origin: left center;
   transform: scaleX(0);
   opacity: 0;
-  background: linear-gradient(90deg, var(--theme-color, #49b1f5), #8fd3ff, #2f96e0);
-  box-shadow: 0 0 10px rgba(var(--theme-color-rgb, 73, 177, 245), 0.6);
+  background: var(--aurora-line, linear-gradient(90deg, #49b1f5, #7b84f0));
+  box-shadow: 0 0 10px rgba(var(--theme-color-rgb, 73, 177, 245), 0.55);
   transition: transform 0.35s var(--ease, cubic-bezier(0.22, 0.61, 0.36, 1)), opacity 0.28s ease;
 }
 .site-pjax-bar.is-loading {
@@ -245,7 +245,7 @@ a[href] img {
   transform: scaleX(0);
   opacity: 0;
   pointer-events: none;
-  background: linear-gradient(90deg, rgba(var(--theme-color-rgb, 73, 177, 245), 0.55), var(--theme-color, #49b1f5), #7cd4ff);
+  background: var(--aurora-line, linear-gradient(90deg, #49b1f5, #7b84f0));
   transition: opacity 0.25s ease;
 }
 #nav .site-read-progress.is-visible {
