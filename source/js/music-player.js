@@ -1006,16 +1006,174 @@
   }
 
   /* 歌词共用一条时间轴。阅读时在页边显示当前句，音乐页改用唱片下方的预览。 */
-  var lyric = { key: '', lines: [], trans: [], pure: false, ready: false };
+  var lyric = { key: '', lines: [], trans: [], pure: false, ready: false, verbatim: false };
   var lyricIdx = -2, lyricEl, lyricText, lyricHint;
+  var lyricWordCache = null, lyricRenderedKey = '', lyricRenderedEl = null;
   var reduceLyrics = window.matchMedia('(prefers-reduced-motion: reduce)');
   var sideLyrics = window.matchMedia('(min-width: 1340px) and (min-height: 540px)');
   var lyricManual = null;   /* 看板娘手动显隐字幕时记录，避免被 play/pause/pjax 覆盖 */
 
   var LRC_SRC = '\\[(\\d{1,2}):(\\d{2})(?:[.:](\\d{1,3}))?\\]';
+  var YRC_LINE_RE = /^\[(\d+),(\d+)\](.*)$/;
+  var YRC_WORD_RE = /\((\d+),(\d+),\d+\)([\s\S]*?)(?=\(\d+,\d+,\d+\)|$)/g;
+  var CJK_MULTI_RE = /^[\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff]{2,}$/;
+  var TOKEN_RE = /[A-Za-z0-9'’-]+ ?|[\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff]|./g;
+  var PAUSE_CHAR_RE = /^[，,、；;：:。！？!?…—·]$/;
   var CREDIT_RE = /^([\u4e00-\u9fa5A-Za-z]{1,8})\s*[:：]\s*(.+)$/;
   var PURE_RE = /纯音乐|請欣賞|请欣赏/;
   var SYMBOL_RE = /^[\s♪♫·•—….-]+$/;
+
+  /* 解析网易云原生 YRC 逐字歌词：[行起点ms,行时长ms](字起点ms,字时长ms,0)字 */
+  function parseYrc(text) {
+    var out = [];
+    if (!text) return out;
+    var rows = String(text).split(/\r?\n/);
+    for (var i = 0; i < rows.length; i++) {
+      var raw = rows[i];
+      if (!raw || raw.charAt(0) === '{') continue;
+      var lm = YRC_LINE_RE.exec(raw);
+      if (!lm) continue;
+      var lineT = Number(lm[1]) / 1000;
+      var lineDur = Number(lm[2]) / 1000;
+      var body = lm[3];
+      var words = [];
+      YRC_WORD_RE.lastIndex = 0;
+      var wm;
+      while ((wm = YRC_WORD_RE.exec(body)) !== null) {
+        var wt = Number(wm[1]) / 1000;
+        var wd = Math.max(0.04, Number(wm[2]) / 1000);
+        var wtxt = wm[3];
+        if (!wtxt) continue;
+        if (CJK_MULTI_RE.test(wtxt)) {
+          var sub = wtxt.length, sd = wd / sub;
+          for (var c = 0; c < sub; c++) {
+            words.push({ text: wtxt.charAt(c), t: wt + sd * c, d: Math.max(0.04, sd) });
+          }
+        } else {
+          words.push({ text: wtxt, t: wt, d: wd });
+        }
+      }
+      if (!words.length) continue;
+      while (words.length && !words[0].text.trim()) words.shift();
+      while (words.length && !words[words.length - 1].text.trim()) words.pop();
+      if (!words.length) continue;
+      words[0].text = words[0].text.replace(/^\s+/, '');
+      words[words.length - 1].text = words[words.length - 1].text.replace(/\s+$/, '');
+      var full = '';
+      for (var k = 0; k < words.length; k++) full += words[k].text;
+      full = full.trim();
+      if (!full || SYMBOL_RE.test(full)) continue;
+      var lastW = words[words.length - 1];
+      out.push({
+        t: lineT,
+        end: Math.max(lineT + lineDur, lastW.t + lastW.d),
+        text: full,
+        words: words
+      });
+    }
+    out.sort(function (a, b) { return a.t - b.t; });
+    return out;
+  }
+
+  /* 无 YRC 时把整句 LRC 按字符/英文词/停顿权重估算成统一逐字时间轴 */
+  function ensureWords(lines) {
+    for (var i = 0; i < lines.length; i++) {
+      var line = lines[i];
+      if (line.words && line.words.length) continue;
+      var raw = line.text || '';
+      var toks = raw.match(TOKEN_RE) || (raw ? [raw] : []);
+      if (!toks.length) { line.words = []; line.end = line.t; continue; }
+      var weights = [], totalW = 0;
+      for (var j = 0; j < toks.length; j++) {
+        var tk = toks[j];
+        var w = 1;
+        if (/^\s+$/.test(tk)) w = 0.2;
+        else if (PAUSE_CHAR_RE.test(tk)) w = 0.45;
+        else if (/^[A-Za-z0-9'’-]+ ?$/.test(tk)) w = Math.max(0.65, tk.trim().length * 0.36);
+        weights.push(w);
+        totalW += w;
+      }
+      var next = lines[i + 1];
+      var rawGap = next ? Math.max(0.35, next.t - line.t) : 4.2;
+      var maxNatural = Math.max(2.0, totalW * 0.52 + 0.9);
+      var span = next ? Math.min(Math.max(0.35, rawGap * 0.92), maxNatural) : Math.min(5.0, maxNatural);
+      var words = [], cur = line.t;
+      for (var k = 0; k < toks.length; k++) {
+        var d = Math.max(0.04, span * (weights[k] / totalW));
+        words.push({ text: toks[k], t: cur, d: d });
+        cur += d;
+      }
+      line.words = words;
+      line.end = line.t + span;
+    }
+    return lines;
+  }
+
+  /* 将当前活跃句拆成带极光色阶位的字/词节点，并缓存状态避免逐帧重复写 DOM */
+  function mountWords(container, words) {
+    var frag = document.createDocumentFragment();
+    var nodes = new Array(words.length);
+    var n = words.length;
+    for (var i = 0; i < n; i++) {
+      var sp = document.createElement('span');
+      sp.className = 'mp-w';
+      sp.textContent = words[i].text;
+      var u = n > 1 ? i / (n - 1) : 0;
+      if (u <= 0.5) {
+        sp.style.setProperty('--w1', Math.round(u * 200) + '%');
+        sp.style.setProperty('--w2', '0%');
+      } else {
+        sp.style.setProperty('--w1', '100%');
+        sp.style.setProperty('--w2', Math.round((u - 0.5) * 200) + '%');
+      }
+      frag.appendChild(sp);
+      nodes[i] = sp;
+    }
+    container.textContent = '';
+    container.appendChild(frag);
+    return {
+      nodes: nodes,
+      states: new Int8Array(n),
+      pcts: new Array(n)
+    };
+  }
+
+  function updateWords(cache, words, t) {
+    if (!cache || !words || !words.length) return;
+    var nodes = cache.nodes, states = cache.states, pcts = cache.pcts;
+    for (var i = 0; i < words.length; i++) {
+      var w = words[i], node = nodes[i];
+      var end = w.t + w.d;
+      if (t >= end) {
+        if (states[i] !== 2) {
+          states[i] = 2;
+          pcts[i] = '';
+          node.classList.add('is-done');
+          node.classList.remove('is-now');
+          node.style.removeProperty('--p');
+        }
+      } else if (t <= w.t) {
+        if (states[i] !== 0) {
+          states[i] = 0;
+          pcts[i] = '';
+          node.classList.remove('is-done', 'is-now');
+          node.style.removeProperty('--p');
+        }
+      } else {
+        var frac = (t - w.t) / w.d;
+        var pct = (frac * 116 - 8).toFixed(1) + '%';
+        if (states[i] !== 1) {
+          states[i] = 1;
+          node.classList.remove('is-done');
+          node.classList.add('is-now');
+        }
+        if (pcts[i] !== pct) {
+          pcts[i] = pct;
+          node.style.setProperty('--p', pct);
+        }
+      }
+    }
+  }
 
   /* [01:23.45] 或 [01:23:45]，一句可能挂多个时间标签（副歌复用） */
   function parseLrc(text) {
@@ -1103,6 +1261,7 @@
            整句就该出来，而不是等 0.31 秒后才补上 */
         next.text = row.text + next.text;
         next.t = row.t;
+        if (row.words && next.words) next.words = row.words.concat(next.words);
         continue;
       }
       out.push(row);
@@ -1189,18 +1348,28 @@
       syncLyric(pendingSeek, true);
       return;
     }
-    var request = lyric = { key: id, lines: [], trans: [], pure: false, ready: !id };
+    var request = lyric = { key: id, lines: [], trans: [], pure: false, ready: !id, verbatim: false };
     lyricIdx = -2;
+    lyricWordCache = null;
+    lyricRenderedKey = '';
     paintLyric(false);
     if (npOpen) npTick();
     if (!id) return;
 
     fetchLyric(0, id).then(function (d) {
       if (request !== lyric) return;
-      if (!d || typeof d.lrc !== 'string') throw new Error('歌词格式异常');
-      var main = splitCredits(parseLrc(d && d.lrc));
-      lyric.lines = mergeTinyLines(main.lines);
-      lyric.trans = parseLrc(d && d.tlyric);
+      if (!d || (typeof d.lrc !== 'string' && typeof d.yrc !== 'string')) throw new Error('歌词格式异常');
+      var yrcParsed = parseYrc(d && d.yrc);
+      var lrcParsed = parseLrc(d && d.lrc);
+      var useYrc = yrcParsed.length > 0 && !looksPure(lrcParsed.length ? lrcParsed : yrcParsed);
+      var main = splitCredits(useYrc ? yrcParsed : lrcParsed);
+      if (useYrc && !main.lines.length && lrcParsed.length) {
+        useYrc = false;
+        main = splitCredits(lrcParsed);
+      }
+      lyric.verbatim = useYrc;
+      lyric.lines = ensureWords(mergeTinyLines(main.lines));
+      lyric.trans = parseLrc((d && d.tlyric) || (d && d.ytlrc));
       lyric.pure = main.lines.length > 0 && looksPure(main.lines);
       lyric.ready = true;
       if (!lyric.lines.length || lyric.pure) paintLyric(false);
@@ -1251,16 +1420,13 @@
     return (d > -0.8 && d < 0.8) ? lyric.trans[idx].text : '';
   }
 
-  // 只按整句时间移动一束微光，不假定 LRC 提供了逐字时间。
+  // 驱动当前句逐字极光进度填色（优先使用 YRC 真逐字时间轴，LRC 自动回退权重估算）。
   function syncLineLight(t) {
     if (!lyricText || npOpen || reduceLyrics.matches || (!pageEl && !sideLyrics.matches)) return;
-    var line = lyric.lines[lyricIdx], next = lyric.lines[lyricIdx + 1];
-    if (!line || !next || next.t - line.t < 1.2) return;
-    var phase = Math.min(1, Math.max(0, (t - line.t) / Math.min(8, next.t - line.t)));
-    var value = Math.round(phase * 150 - 25) + '%';
-    if (lyricText.style.getPropertyValue('--line-light') !== value) {
-      lyricText.style.setProperty('--line-light', value);
-    }
+    if (!lyricWordCache || lyricIdx < 0) return;
+    var line = lyric.lines[lyricIdx];
+    if (!line || !line.words || !line.words.length) return;
+    updateWords(lyricWordCache, line.words, t);
   }
 
   function paintLyric(advance) {
@@ -1270,7 +1436,8 @@
     var current = line ? line.text : audio && audio.src ? lyricStatus() : '';
     var hint = line ? transAt(line.t) || (next && next.text) : '';
     var pending = !!line && lyricIdx < 0;
-    var changed = lyricText.textContent !== current;
+    var key = line ? (lyric.key + ':' + i + ':' + line.t + ':' + (pending ? 'p' : 'a')) : ('s:' + current);
+    var changed = key !== lyricRenderedKey || lyricRenderedEl !== lyricText;
     var life = line && next ? (next.t - line.t) * 1000 : 4000;
     var move = advance && changed && !reduceLyrics.matches && !npOpen && lyricManual !== false &&
       (pageEl || sideLyrics.matches) && lyricText.animate && life >= 360;
@@ -1292,8 +1459,17 @@
     lyricEl.classList.toggle('has-line', !!current);
     lyricEl.classList.toggle('is-pending', pending);
     lyricEl.classList.toggle('is-instrumental', !line);
-    lyricText.style.removeProperty('--line-light');
-    if (changed) lyricText.textContent = current;
+    if (changed) {
+      lyricRenderedKey = key;
+      lyricRenderedEl = lyricText;
+      if (line && line.words && line.words.length && !reduceLyrics.matches) {
+        lyricWordCache = mountWords(lyricText, line.words);
+        if (!pending) updateWords(lyricWordCache, line.words, currentPosition());
+      } else {
+        lyricWordCache = null;
+        lyricText.textContent = current;
+      }
+    }
     if (lyricHint) {
       lyricHint.textContent = hint && hint !== current ? hint : '';
       lyricEl.title = current ? current + ' · 打开沉浸歌词' : '打开沉浸歌词';
@@ -1987,6 +2163,7 @@
   /* 动态效果：浮尘画布、切歌转场计时 */
   var npDust = null, dustCtx = null, dustRaf = 0, dustDots = [], dustLast = 0, npSwapping = 0;
   var npFollow = null, npLyrics = null, npTrack = null, npLyricKey = '', npActive = -2;
+  var npWordCache = null, npWordSpan = null, npWordIdx = -1;
   var npQueue = null, npQueueKey = '', npFocusFrom = null, npResize = null;
   var npCompact = false, npTheme = 'night', npThemeManual = false;
   var npPlayingItem = null, npPlayingListName = '';
@@ -2293,9 +2470,9 @@
     npPlay.title = recovery ? '正在重试，点击暂停' : npPlay.getAttribute('aria-label');
   }
   function npSyncLyrics(t) {
-    var key = lyric.key + ':' + !!lyric.ready + ':' + lyric.lines.length + ':' + !!lyric.failed;
+    var key = lyric.key + ':' + !!lyric.ready + ':' + lyric.lines.length + ':' + !!lyric.failed + ':' + !!lyric.verbatim;
     if (key !== npLyricKey) {
-      npLyricKey = key; npActive = -2; npTrack.replaceChildren();
+      npLyricKey = key; npActive = -2; npWordCache = null; npWordSpan = null; npWordIdx = -1; npTrack.replaceChildren();
       clearTimeout(followTimer); npFollow.hidden = true;
       if (!lyric.ready || !lyric.lines.length || lyric.pure) {
         var empty = document.createElement('div'); empty.className = 'np-lyric-empty';
@@ -2308,7 +2485,7 @@
       npEl.classList.remove('no-lyrics');
       lyric.lines.forEach(function (line, i) {
         var b = document.createElement('button'); b.type = 'button'; b.className = 'np-line'; b.dataset.time = line.t;
-        var text = document.createElement('span'); text.textContent = line.text; b.appendChild(text);
+        var text = document.createElement('span'); text.className = 'np-line-text'; text.textContent = line.text; b.appendChild(text);
         var tr = transAt(line.t);
         if (tr) { var small = document.createElement('small'); small.textContent = tr; b.appendChild(small); }
         npTrack.appendChild(b);
@@ -2317,23 +2494,40 @@
     if (!lyric.ready || !lyric.lines.length || lyric.pure) return;
     var lo = 0, hi = lyric.lines.length - 1, idx = -1;
     while (lo <= hi) { var mid = (lo + hi) >> 1; if (lyric.lines[mid].t <= t) { idx = mid; lo = mid + 1; } else hi = mid - 1; }
-    if (idx === npActive) return;
-    var old = npActive; npActive = idx;
-    var active = Math.max(0, idx), children = npTrack.children;
-    for (var i = 0; i < children.length; i++) {
-      children[i].classList.toggle('is-active', i === idx);
-      children[i].classList.toggle('is-near', Math.abs(i - active) === 1);
-      children[i].classList.toggle('is-far', Math.abs(i - active) > 1);
-      children[i].tabIndex = Math.abs(i - active) <= 1 ? 0 : -1;
-      if (i === idx) children[i].setAttribute('aria-current', 'true'); else children[i].removeAttribute('aria-current');
+    if (idx !== npActive) {
+      var old = npActive; npActive = idx;
+      if (npWordSpan && npWordIdx >= 0 && lyric.lines[npWordIdx]) {
+        npWordSpan.textContent = lyric.lines[npWordIdx].text;
+      }
+      npWordCache = null; npWordSpan = null; npWordIdx = -1;
+      var active = Math.max(0, idx), children = npTrack.children;
+      for (var i = 0; i < children.length; i++) {
+        children[i].classList.toggle('is-active', i === idx);
+        children[i].classList.toggle('is-near', Math.abs(i - active) === 1);
+        children[i].classList.toggle('is-far', Math.abs(i - active) > 1);
+        children[i].tabIndex = Math.abs(i - active) <= 1 ? 0 : -1;
+        if (i === idx) children[i].setAttribute('aria-current', 'true'); else children[i].removeAttribute('aria-current');
+      }
+      if (idx >= 0 && !reduceLyrics.matches && children[idx] && lyric.lines[idx] && lyric.lines[idx].words && lyric.lines[idx].words.length) {
+        var span = children[idx].querySelector('.np-line-text');
+        if (span) {
+          npWordSpan = span;
+          npWordIdx = idx;
+          npWordCache = mountWords(span, lyric.lines[idx].words);
+        }
+      }
+      var target = children[active];
+      if (target && npFollow.hidden) {
+        var smooth = old >= 0 && idx === old + 1 && !reduceLyrics.matches;
+        npLyrics.scrollTo({
+          top: target.offsetTop + target.offsetHeight / 2 - npLyrics.clientHeight / 2,
+          behavior: smooth ? 'smooth' : 'instant'
+        });
+      }
     }
-    var target = children[active];
-    if (!target || !npFollow.hidden) return;
-    var smooth = old >= 0 && idx === old + 1 && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    npLyrics.scrollTo({
-      top: target.offsetTop + target.offsetHeight / 2 - npLyrics.clientHeight / 2,
-      behavior: smooth ? 'smooth' : 'instant'
-    });
+    if (npWordCache && npWordIdx >= 0 && lyric.lines[npWordIdx]) {
+      updateWords(npWordCache, lyric.lines[npWordIdx].words, t);
+    }
   }
 
   function initSpectrum() {

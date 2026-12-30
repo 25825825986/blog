@@ -1081,8 +1081,13 @@ html.dark .mp-hero__cover,
 /* 阅读页只在正文左侧有足够留白时显示当前句。 */
 .mp-lyric {
   --verse-color: #fffaf1;
-  --verse-light: #ffdb92;
+  --verse-light: #7ee0ff;
   --verse-direction: to bottom;
+  --w-base: rgba(244, 249, 255, 0.44);
+  --aurora-a: #78dcff;
+  --aurora-b: #c2b2ff;
+  --aurora-c: #ffe0a3;
+  --w-glow: rgba(132, 214, 255, 0.62);
   position: fixed;
   z-index: 6;
   top: 49%;
@@ -1200,26 +1205,53 @@ body.mp-is-playing.lyric-on .mp-lyric.has-line .mp-lyric__tail i { animation-pla
   to { transform: scaleY(1); }
 }
 
-/* 两处共用句内微光。色带只扫过字形，整句始终可读。 */
+/* 三处字幕共用逐字极光流光填色：未唱柔暗半透，唱过按句位渐变流光，正在唱单字柔边渐进填满。 */
 .mp-lyric__text { color: var(--verse-color); }
 .mp-lyric__out { position: absolute; pointer-events: none; }
+.mp-w {
+  display: inline-block;
+  white-space: pre;
+  color: var(--w-base, var(--verse-color));
+  text-shadow: none;
+  --w-hi: var(--aurora-a, var(--verse-light));
+  transition: transform .22s cubic-bezier(.2, .8, .25, 1), filter .22s ease;
+}
+@supports (color: color-mix(in srgb, red, blue)) {
+  .mp-w {
+    --w-hi: color-mix(in srgb,
+      color-mix(in srgb, var(--aurora-a), var(--aurora-b) var(--w1, 0%)),
+      var(--aurora-c) var(--w2, 0%));
+  }
+}
+.mp-w.is-done {
+  color: var(--w-hi);
+}
 @supports (background-clip: text) {
   @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-    .mp-lyric__text:not(.mp-lyric__out) {
-      background-image: linear-gradient(var(--verse-direction),
-        var(--verse-color) calc(var(--line-light, -25%) - 22%),
-        var(--verse-light) var(--line-light, -25%),
-        var(--verse-color) calc(var(--line-light, -25%) + 22%));
+    .mp-w.is-now {
+      background-image: linear-gradient(var(--verse-direction, to right),
+        var(--w-hi) calc(var(--p, -8%) - 8%),
+        var(--w-base, var(--verse-color)) calc(var(--p, -8%) + 8%));
+      -webkit-background-clip: text;
       background-clip: text;
       -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 0 8px var(--w-glow, rgba(124, 206, 255, 0.55)));
+      transform: translateY(-1px);
+    }
+    .mp-lyric .mp-w.is-now {
+      transform: translateX(1px);
     }
   }
+}
+@supports not (background-clip: text) {
+  .mp-w.is-now { color: var(--w-hi); }
 }
 @media (prefers-reduced-motion: reduce) {
   .mp-lyric { transition: none; }
   .mp-lyric__tail i { animation: none; }
   .mp-lyric__tail i:nth-child(3) { transform: scaleY(1); }
   .mp-lyric__tail i:nth-child(even) { transform: scaleY(.65); }
+  .mp-w { transition: none; transform: none !important; }
 }
 
 /* v2: scoped to the listening overlay, leaving the blog and vertical lyrics untouched. */
@@ -1403,7 +1435,24 @@ body.np-on #music-dock { opacity: 0; pointer-events: none; }
   overflow-wrap: anywhere;
   transition: color .4s, opacity .4s;
 }
-.np-v2 .np-line.is-active { color: var(--np-ink); font-size: 25px; }
+.np-v2 .np-line.is-active {
+  --verse-direction: to right;
+  --w-base: rgba(232, 240, 252, 0.36);
+  --aurora-a: #78dcff;
+  --aurora-b: #c0b0ff;
+  --aurora-c: #ffe0a8;
+  --w-glow: rgba(138, 210, 255, 0.56);
+  color: var(--np-ink);
+  font-size: 25px;
+}
+.np-v2[data-mood="day"] .np-line.is-active {
+  --w-base: rgba(48, 58, 72, 0.32);
+  --aurora-a: #167fd0;
+  --aurora-b: #6862dc;
+  --aurora-c: #b45a8e;
+  --w-glow: rgba(84, 132, 224, 0.38);
+}
+.np-v2 .np-line.is-active:has(.mp-w) { text-shadow: none; }
 .np-v2 .np-line:hover { color: var(--np-muted); }
 .np-line small { display: block; font: 13px/1.6 "Microsoft YaHei", sans-serif; opacity: .7; margin-top: 4px; }
 .np-v2 .np-follow {
@@ -2285,8 +2334,13 @@ html[data-theme="dark"] .mp-vinyl-center,
 /* 唱片下方固定两行高度，长句占用预览行，进度条和播放键不跟着跳。 */
 .mp-stage__lyric {
   --verse-color: var(--mp-ink);
-  --verse-light: #337ba0;
+  --verse-light: #1682d6;
   --verse-direction: to right;
+  --w-base: rgba(28, 52, 78, 0.34);
+  --aurora-a: #1484d8;
+  --aurora-b: #6664e2;
+  --aurora-c: #b856a8;
+  --w-glow: rgba(74, 146, 232, 0.36);
   position: relative;
   display: block;
   box-sizing: border-box;
@@ -2301,7 +2355,14 @@ html[data-theme="dark"] .mp-vinyl-center,
   cursor: pointer;
   visibility: hidden;
 }
-html[data-theme="dark"] .mp-stage__lyric { --verse-light: #f7d297; }
+html[data-theme="dark"] .mp-stage__lyric {
+  --verse-light: #78dcff;
+  --w-base: rgba(226, 238, 252, 0.36);
+  --aurora-a: #72d8ff;
+  --aurora-b: #baa8ff;
+  --aurora-c: #ffdaa0;
+  --w-glow: rgba(132, 212, 255, 0.56);
+}
 body.lyric-on .mp-stage__lyric.has-line { visibility: visible; }
 .mp-stage__lyric::before {
   content: "";

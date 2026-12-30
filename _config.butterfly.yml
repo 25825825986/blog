@@ -1236,7 +1236,7 @@ inject:
   # 侧边栏与全站自定义样式
   - <link rel="stylesheet" href="/css/custom.css?v=20261227a">
   # 音乐播放器与沉浸页样式（放在 custom.css 之后，避免 div#page 与导航栏规则反向覆盖）
-  - <link rel="stylesheet" href="/css/music.css?v=20261230c">
+  - <link rel="stylesheet" href="/css/music.css?v=20261230d">
   # 装饰层样式（星空 / 日光动效 / 星尘涟漪 / 笔尖光标 / 全站微动效）
   - <link rel="stylesheet" href="/css/effects.css?v=20261227a">
   # 侧边栏时间卡片样式（用到 custom.css 里的设计令牌，必须排在它后面）
@@ -1245,7 +1245,7 @@ inject:
   - <link rel="stylesheet" href="/css/live2d.css?v=20261229b">
   bottom:
   # 全局悬浮播放器，/music/ 页面复用同一个实例
-  - <script defer src="/js/music-player.js?v=20261230c"></script>
+  - <script defer src="/js/music-player.js?v=20261230d"></script>
   # 背景音：昼夜两套环境音（网易云音源 + Web Audio 混音）
   - <script defer src="/js/bg-noise.js?v=20261221a"></script>
   # 页面持续打开时，按本地时间自动切换明暗主题
