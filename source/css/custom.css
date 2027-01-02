@@ -194,11 +194,13 @@ button:focus-visible,
 }
 
 /* ── 4. 顶部导航（磨砂改版）──────────────────────────────────────────────── */
-/* 三段式布局：站名靠左、菜单居中、搜索靠右
+/* 三段式布局：站名靠左、菜单居中、右侧操作区（主题切换 + 搜索）靠右
    主题模板里 #search-button / .menus_items / #toggle-menu 都是 #menus 的子元素，
    这里用 display: contents 让它们直接成为 #nav 的网格项，从而不必改动 themes/ 源码。
+   theme-toggle.js 在运行时把 #darkmode 搬进 #menus，并把搜索按钮一起包进 .nav-right，
+   让两者并排落在第 3 列。
    grid-template-columns 的 1fr auto 1fr 让中间列严格居中（左右两列等宽），
-   justify-self 又保证站名和搜索按内容宽度贴边，不会被 1fr 拉伸。 */
+   justify-self 又保证站名和右侧操作区按内容宽度贴边，不会被 1fr 拉伸。 */
 #page-header #nav {
   box-sizing: border-box;
   padding: 0 24px;
@@ -222,10 +224,16 @@ button:focus-visible,
   grid-row: 1;
   justify-self: center;
 }
-#nav #search-button {
+/* 右侧操作区：主题切换按钮 + 搜索按钮并排收进第 3 列，搜索仍然贴最右 */
+#nav .nav-right {
   grid-column: 3;
   grid-row: 1;
   justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#nav #search-button {
   padding-left: 0;
 }
 #nav #toggle-menu {
@@ -234,7 +242,7 @@ button:focus-visible,
   justify-self: end;
 }
 
-/* 折叠态（窄屏或内容超宽）：汉堡按钮落在搜索左侧，搜索仍然最右 */
+/* 折叠态（窄屏或内容超宽）：汉堡按钮落在右侧操作区左边，搜索仍然最右 */
 #page-header #nav.hide-menu {
   grid-template-columns: 1fr auto auto;
 }
@@ -242,7 +250,7 @@ button:focus-visible,
   grid-column: 2;
   justify-self: end;
 }
-#nav.hide-menu #search-button {
+#nav.hide-menu .nav-right {
   grid-column: 3;
 }
 
@@ -359,6 +367,29 @@ button:focus-visible,
   background: rgba(255, 255, 255, 0.18);
 }
 
+/* 主题切换按钮（theme-toggle.js 从右下角设置面板搬进导航）
+   与搜索按钮同规格的圆角图标按钮；首屏透底时跟导航文字同色，吸顶后改用正文色 */
+#nav #darkmode {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--light-grey);
+  font-size: 0.78em;
+  line-height: 1;
+  transition: background-color 0.25s var(--ease), color 0.25s var(--ease),
+    transform 0.25s var(--ease);
+}
+#nav #darkmode:hover {
+  background: rgba(255, 255, 255, 0.18);
+  color: #fff;
+  transform: translateY(-1px);
+}
+
 /* 搜索图标（启用本地搜索后出现）——统一成圆角图标按钮 */
 #nav #search-button .search {
   display: inline-flex;
@@ -388,11 +419,18 @@ button:focus-visible,
   border-bottom: 1px solid var(--glass-l2-border);
   box-shadow: 0 4px 20px -6px rgba(18, 48, 88, 0.12) !important;
 }
+/* 浅底导航上用正文色，避免首屏那套浅灰白字在白玻璃上看不清 */
+#page-header.nav-fixed #nav #darkmode,
+#page-header.not-top-img #nav #darkmode {
+  color: var(--font-color);
+}
 #page-header.nav-fixed #nav .menus_items .menus_item > a.site-page:hover,
 #page-header.nav-fixed #nav .menus_items .menus_item > span.site-page:hover,
 #page-header.not-top-img #nav .menus_items .menus_item > a.site-page:hover,
 #page-header.not-top-img #nav .menus_items .menus_item > span.site-page:hover,
 #page-header.nav-fixed #nav #search-button .search:hover,
+#page-header.nav-fixed #nav #darkmode:hover,
+#page-header.not-top-img #nav #darkmode:hover,
 #page-header.nav-fixed #nav #toggle-menu:hover {
   background: var(--theme-soft);
   color: var(--theme-strong) !important;
@@ -1292,7 +1330,9 @@ div#category {
 [data-theme="dark"] #nav .menus_items .menus_item > a.site-page:hover,
 [data-theme="dark"] #nav .menus_items .menus_item > span.site-page:hover,
 [data-theme="dark"] #page-header.nav-fixed #nav .menus_items .menus_item > a.site-page:hover,
-[data-theme="dark"] #page-header.not-top-img #nav .menus_items .menus_item > a.site-page:hover {
+[data-theme="dark"] #page-header.not-top-img #nav .menus_items .menus_item > a.site-page:hover,
+[data-theme="dark"] #page-header.nav-fixed #nav #darkmode:hover,
+[data-theme="dark"] #page-header.not-top-img #nav #darkmode:hover {
   background: rgba(255, 255, 255, 0.08);
   color: #fff !important;
 }
@@ -1456,6 +1496,7 @@ div#category {
 [data-theme="light"] #page-header:not(.nav-fixed):not(.not-top-img) #nav .menus_items .menus_item > a.site-page,
 [data-theme="light"] #page-header:not(.nav-fixed):not(.not-top-img) #nav .menus_items .menus_item > span.site-page,
 [data-theme="light"] #page-header:not(.nav-fixed):not(.not-top-img) #nav #blog-info .site-name,
+[data-theme="light"] #page-header:not(.nav-fixed):not(.not-top-img) #nav #darkmode,
 [data-theme="light"] #page-header:not(.nav-fixed):not(.not-top-img) #nav #search-button {
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.5), 0 0 2px rgba(0, 0, 0, 0.35);
 }
