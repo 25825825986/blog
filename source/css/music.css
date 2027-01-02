@@ -2893,6 +2893,41 @@ body.mp-ambient-off .np-art-ripple {
   }
 }
 
+/* ===== 移动端玻璃卡片去掉实时 backdrop-filter（2027-01-02） =====
+   现象：/music/ 播放时，.mp-stage 卡片内部出现按矩形分块切换的闪烁
+   （整块卡片被切出一块矩形，底色突然变亮/变暗，暂停即恢复）。
+   原因：播放态会启动 .mp-chroma / .mp-aurora / 声波画布等背景动画，
+   卡片上的 backdrop-filter 需要逐帧重新采样动画背景；移动端 Chromium /
+   WebView 对大面积 backdrop-filter 的分块合成会残留或错位，形成矩形色块。
+   处理：小屏或触屏设备不再实时采样背景，沿用原有半透明玻璃渐变预混色；
+   桌面端保留毛玻璃效果不变。 */
+@media screen and (max-width: 900px), (hover: none) and (pointer: coarse) {
+  .mp-topbar,
+  .mp-stage,
+  .mp-room .mp-panel {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  /* 舞台玻璃稍加一点底色，补上不再模糊后背景较杂时的可读性 */
+  .mp-stage {
+    background: linear-gradient(155deg, rgba(246, 251, 255, 0.72) 0%, rgba(235, 245, 255, 0.58) 54%, rgba(240, 236, 254, 0.66) 100%);
+  }
+  html[data-theme="dark"] .mp-stage,
+  .dark .mp-stage {
+    background: linear-gradient(155deg, rgba(18, 29, 50, 0.64) 0%, rgba(12, 19, 36, 0.54) 54%, rgba(22, 18, 46, 0.60) 100%);
+  }
+  /* 唱片中心原本在旋转封面上盖一层毛玻璃，同理改为预混色 */
+  .mp-vinyl-center {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: rgba(236, 246, 255, 0.80);
+  }
+  html[data-theme="dark"] .mp-vinyl-center,
+  .dark .mp-vinyl-center {
+    background: rgba(14, 22, 38, 0.86);
+  }
+}
+
 /* ===== 播放模式与提示（2026-12-22） =====
    模式按钮有四个：顺序 / 随机 / 少听优先 / 单曲循环。
    非顺序模式高亮提示，单曲循环图标为实心路径需切回 fill，
