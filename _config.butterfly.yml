@@ -11,8 +11,8 @@
 
 nav:
   # 导航栏图片
-  # 与名片头像共用同一张原图：两处引用同一个 URL，浏览器只下载一次
-  logo: /img/avatar.jpg
+  # 与名片头像共用同一张 384 像素 WebP，浏览器只下载一次；原图保留。
+  logo: /img/avatar-ui.webp
   # 是否显示标题
   display_title: true
   # 是否固定导航栏
@@ -78,9 +78,9 @@ favicon: /img/favicon.png
 
 # 头像设置
 avatar:
-# 头像图片链接（直接用原图，不做二次裁切；图本身是圆形构图，
-# 四角白底会被 border-radius:50% 的圆形遮罩切掉）
-  img: /img/avatar.jpg
+# 头像图片链接：110px 显示区域使用 384px WebP 原比例缩图（不裁切）。
+# 原图 /img/avatar.jpg 保留，后续更换头像时同时更新此缩图。
+  img: /img/avatar-ui.webp
   # 是否启用头像效果
   effect: false
 
@@ -1245,7 +1245,7 @@ inject:
   - <link rel="stylesheet" href="/css/live2d.css?v=20261229b">
   bottom:
   # 全局悬浮播放器，/music/ 页面复用同一个实例
-  - <script defer src="/js/music-player.js?v=20261230d"></script>
+  - <script defer src="/js/music-player.js?v=20270102e"></script>
   # 背景音：昼夜两套环境音（网易云音源 + Web Audio 混音）
   - <script defer src="/js/bg-noise.js?v=20261221a"></script>
   # 页面持续打开时，按本地时间自动切换明暗主题

@@ -115,6 +115,7 @@
   var failCount = 0;
   var recovery = null, lastPosition = 0, wantPlay = false;
   var loading = false;
+  var playlistsDiscovered = false;
   var pendingSeek = 0;   /* 下次 load 之后要跳到的秒数（续播用） */
   var currentKey = '';   /* 优先识别网易云曲目 ID，兼容没有 ID 的备用源 */
   var playMode = 'seq';         /* seq / shuffle / least / one，一个按钮循环切 */
@@ -264,8 +265,8 @@
     return raw;
   }
 
-  function readState() {
-    var v = stateMap()[currentPl().id];
+  function readState(id) {
+    var v = stateMap()[id || currentPl().id];
     if (!v || typeof v !== 'object') return null;
     if (typeof v.time !== 'number' || !isFinite(v.time) || v.time < 0) return null;
     if (v.at && Date.now() - v.at > STATE_TTL) return null;
@@ -368,8 +369,8 @@
   /* 首次播放（audio 还没有 src）时走这里：有进度就接着听 */
   function resume() {
     if (!playlist.length) {
-      artistEl.textContent = loading ? '正在载入歌单…' : '点这里重试载入歌单';
-      loadPlaylist();
+      artistEl.textContent = '正在载入歌单…';
+      ensurePlaylist();
       return;
     }
     load(index, true, pendingSeek);
@@ -477,14 +478,34 @@
   }
 
   function bootstrap() {
+    if (loading || playlist.length) return;
     loading = true;   /* 音乐页展开时等歌单发现完成，避免先请求一遍默认歌单 */
+    artistEl.textContent = '正在载入歌单…';
     discoverPlaylists().then(function (list) {
       if (list && list.length) PLAYLISTS = list;
       applySavedPl();
+      playlistsDiscovered = true;
       updateHero();
       renderTabs();
       loadPlaylist();
     });
+  }
+
+  /* 普通页面只显示音乐入口，首次使用或进入音乐页时再请求歌单。 */
+  function ensurePlaylist() {
+    if (loading || playlist.length) return;
+    if (!playlistsDiscovered) bootstrap();
+    else loadPlaylist();
+  }
+
+  /* 有续播记录的访客仍可自动恢复封面和进度，但不与首屏争资源。 */
+  function restorePlaylistAfterLoad() {
+    var restore = function () {
+      if ('requestIdleCallback' in window) window.requestIdleCallback(ensurePlaylist, { timeout: 3000 });
+      else setTimeout(ensurePlaylist, 1000);
+    };
+    if (document.readyState === 'complete') restore();
+    else window.addEventListener('load', restore, { once: true });
   }
 
   function isMusicPage() {
@@ -571,7 +592,7 @@
     dock.classList.toggle('open', open);
     coverBtn.setAttribute('aria-expanded', String(open));
     // 首次加载失败（网络抖动 / API 超时）时，展开面板顺手重试一次
-    if (open && !playlist.length && !loading) loadPlaylist();
+    if (open) ensurePlaylist();
   }
 
   function cancelRecovery() {
@@ -651,7 +672,7 @@
     }
     if (!playlist.length) {
       artistEl.textContent = loading ? '正在载入歌单…' : '正在重试载入…';
-      loadPlaylist();
+      ensurePlaylist();
       return;
     }
     /* 有上次进度就接着听，否则从第一首开始 */
@@ -685,7 +706,7 @@
             return true;
           }
           if (!playlist.length) {
-            loadPlaylist();
+            ensurePlaylist();
             return false;
           }
           resume();
@@ -2811,6 +2832,7 @@
     document.body.classList.toggle('music-page', onMusic);
     if (mpAmbientRaf) { cancelAnimationFrame(mpAmbientRaf); mpAmbientRaf = 0; }
     if (onMusic) {
+      ensurePlaylist();
       ensureMpAmbient();
       // PJAX 切换会把 #article-container 整个换掉，旧引用失效时重建
       if (!document.getElementById('music-page')) {
@@ -2849,8 +2871,9 @@
     bind();
     restorePos();
     initAudio();
-    bootstrap();
+    applySavedPl();
     syncRoute();
+    if (!isMusicPage() && (readState(readSavedPl()) || readState())) restorePlaylistAfterLoad();
 
     /* 移动端切后台、桌面端关标签页，都不一定触发 pause，这里兜一次底 */
     window.addEventListener('pagehide', function () { saveState(true); });
