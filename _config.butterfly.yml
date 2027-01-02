@@ -1249,7 +1249,7 @@ inject:
   # 背景音：昼夜两套环境音（网易云音源 + Web Audio 混音）
   - <script defer src="/js/bg-noise.js?v=20261221a"></script>
   # 页面持续打开时，按本地时间自动切换明暗主题
-  - <script defer src="/js/auto-theme.js?v=20261222a"></script>
+  - <script defer src="/js/auto-theme.js?v=20270102c"></script>
   # 主题切换按钮：把 #darkmode 从右下角设置折叠面板搬到顶部导航右侧（必须排在 motion.js 之前，先挂载后绑水波动效）
   - <script defer src="/js/theme-toggle.js?v=20270102a"></script>
   # 星空背景
@@ -1263,7 +1263,7 @@ inject:
   # 鼠标点击的星尘涟漪
   - <script defer src="/js/mouse-effect.js?v=20261221a"></script>
   # 全站微动效增强（PJAX/阅读进度条、导航药丸、卡片入场与跟随光晕、暗黑模式水波切屏）
-  - <script defer src="/js/motion.js?v=20261226c"></script>
+  - <script defer src="/js/motion.js?v=20270102c"></script>
   # 页面跳转后把笔尖光标提回来（浏览器会把光标重置成系统箭头）
   - <script defer src="/js/cursor.js?v=20261221a"></script>
   # 农历 / 节气换算（时间卡片依赖它，必须排在 clock-card.js 之前）

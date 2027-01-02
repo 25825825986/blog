@@ -235,7 +235,8 @@
     btn.dataset.rippleBound = '1';
 
     btn.addEventListener('click', function (e) {
-      if (btn.dataset.rippleRunning === '1') return;
+      // 自动时段切换必须同步完成；人工点击仍保留圆形扩散动画。
+      if (btn.dataset.autoThemeSwitch === '1' || btn.dataset.rippleRunning === '1') return;
       e.preventDefault();
       e.stopImmediatePropagation();
 

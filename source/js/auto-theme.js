@@ -36,7 +36,13 @@
 
     var button = document.getElementById('darkmode')
     if (button) {
-      button.click()
+      // 定时切换须同步完成，避免扩散动画延后写入手动主题偏好。
+      button.dataset.autoThemeSwitch = '1'
+      try {
+        button.click()
+      } finally {
+        delete button.dataset.autoThemeSwitch
+      }
       return
     }
 
