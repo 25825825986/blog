@@ -15,6 +15,7 @@
 
   var timer = null
   var scheduledMode = null
+  var scheduledBoundary = null
 
   function desiredMode (date) {
     var hour = date.getHours()
@@ -66,8 +67,7 @@
 
     scheduledMode = mode
     switchMode(mode)
-    /* 必须在 switchMode 之后清理：点击 #darkmode 会由 Butterfly 写入
-       btf.saveToLocal.set('theme', mode, 2)，若先清再点会把自动切换锁成 2 天手动覆盖。 */
+    // 清掉手动覆盖；也兼容缓存里仍使用旧版切换按钮的页面。
     clearManualMode()
   }
 
@@ -75,11 +75,13 @@
     if (timer !== null) window.clearTimeout(timer)
 
     var now = new Date()
-    var wait = nextBoundary(now).getTime() - now.getTime() + 1000
+    scheduledBoundary = nextBoundary(now).getTime()
+    var wait = scheduledBoundary - now.getTime()
     timer = window.setTimeout(function () {
-      applyAutoMode()
+      var current = new Date()
+      if (current.getTime() >= scheduledBoundary || desiredMode(current) !== scheduledMode) applyAutoMode()
       scheduleNextBoundary()
-    }, Math.max(1000, wait))
+    }, Math.max(1, wait))
   }
 
   /* theme-color 跟着主题走：地址栏/状态栏颜色和页面反差太大很难看。
@@ -108,7 +110,8 @@
 
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) return
-    if (desiredMode(new Date()) !== scheduledMode) {
+    var now = new Date()
+    if (now.getTime() >= scheduledBoundary || desiredMode(now) !== scheduledMode) {
       applyAutoMode()
       scheduleNextBoundary()
     }

@@ -1003,7 +1003,7 @@ div#category {
 /* 顶部统计行 */
 .tag-cloud-list .tag-cloud-meta {
   margin: 0 0 6px;
-  color: var(--ink-muted);
+  color: var(--ink-secondary);
   font-size: 0.82rem;
   letter-spacing: 0.02em;
 }
@@ -1071,7 +1071,7 @@ div#category {
 .tag-cloud-list a.tag-cloud-item .tag-cloud-item__count {
   margin-left: auto;
   flex: none;
-  color: var(--ink-muted);
+  color: var(--ink-secondary);
   font-size: 0.78rem;
   font-variant-numeric: tabular-nums;
   transition: color 0.25s var(--ease);
@@ -1083,18 +1083,12 @@ div#category {
 [data-theme="dark"] .tag-cloud-list a.tag-cloud-item {
   border-bottom-color: rgba(255, 255, 255, 0.08);
 }
-[data-theme="dark"] .tag-cloud-list a.tag-cloud-item .tag-cloud-item__count {
-  color: rgba(255, 255, 255, 0.42);
-}
 [data-theme="dark"] .tag-cloud-list a.tag-cloud-item:hover {
   background: rgba(255, 255, 255, 0.06) !important;
   color: var(--theme-accent) !important;
 }
 [data-theme="dark"] .tag-cloud-list a.tag-cloud-item:hover .tag-cloud-item__count {
   color: var(--theme-accent);
-}
-[data-theme="dark"] .tag-cloud-list .tag-cloud-meta {
-  color: rgba(255, 255, 255, 0.45);
 }
 
 /* ── 12.5 搜索弹层（去虚线剪刀 ✂ + L2 晶透异形浮层 + 胶囊输入框）──────── */

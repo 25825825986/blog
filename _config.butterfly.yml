@@ -1234,7 +1234,7 @@ inject:
   # 所以优先级必须给 low —— 用 high 会跟阻塞渲染的 CSS 抢带宽，反而拖慢首次绘制。
   # 背景图不再 preload：它只是装饰层，preload 会让夜间访客白下 153KB 的白天图（CSS 随后又换成夜间图）。让 CSS 自己按主题取，只下当前用的那张。
   # 侧边栏与全站自定义样式
-  - <link rel="stylesheet" href="/css/custom.css?v=20270102a">
+  - <link rel="stylesheet" href="/css/custom.css?v=20270102f">
   # 音乐播放器与沉浸页样式（放在 custom.css 之后，避免 div#page 与导航栏规则反向覆盖）
   - <link rel="stylesheet" href="/css/music.css?v=20270102b">
   # 装饰层样式（星空 / 日光动效 / 星尘涟漪 / 笔尖光标 / 全站微动效）
@@ -1249,9 +1249,9 @@ inject:
   # 背景音：昼夜两套环境音（网易云音源 + Web Audio 混音）
   - <script defer src="/js/bg-noise.js?v=20261221a"></script>
   # 页面持续打开时，按本地时间自动切换明暗主题
-  - <script defer src="/js/auto-theme.js?v=20270102c"></script>
+  - <script defer src="/js/auto-theme.js?v=20270102f"></script>
   # 主题切换按钮：把 #darkmode 从右下角设置折叠面板搬到顶部导航右侧（必须排在 motion.js 之前，先挂载后绑水波动效）
-  - <script defer src="/js/theme-toggle.js?v=20270102a"></script>
+  - <script defer src="/js/theme-toggle.js?v=20270102f"></script>
   # 星空背景
   - <canvas id="universe"></canvas>
   - <script defer src="/js/universe.js?v=20261221a"></script>

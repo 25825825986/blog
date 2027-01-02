@@ -33,9 +33,23 @@
     })
   }
 
+  /* 手动偏好仅持续到下一次本地时间边界（08:00 / 19:00）。
+     直接保存 Butterfly 兼容的数据结构，避免浮点天数和两次读钟之间的误差。 */
+  function saveManualTheme (mode) {
+    try {
+      var now = new Date()
+      var next = new Date(now.getTime())
+      var hour = now.getHours()
+      if (hour >= 19) next.setDate(next.getDate() + 1)
+      next.setHours(hour >= 8 && hour < 19 ? 19 : 8, 0, 0, 0)
+      // Butterfly 的 get() 用 > 判断过期；减 1ms 让边界整点也立即失效。
+      localStorage.setItem('theme', JSON.stringify({ value: mode, expiry: next.getTime() - 1, boundaryVersion: 1 }))
+    } catch (e) {}
+  }
+
   /* 复刻主题 rightSideFn.darkmode 的切换流程：
-     activate -> Snackbar 提示（若开启）-> 写入 2 天有效的本地主题偏好 -> 回调 */
-  function applyTheme (mode) {
+     activate -> Snackbar 提示（若开启）-> 保存手动偏好 -> 回调 */
+  function applyTheme (mode, isAuto) {
     var html = document.documentElement
     var btf = window.btf
 
@@ -50,17 +64,15 @@
       btf.snackbarShow(mode === 'dark' ? GLOBAL_CONFIG.Snackbar.day_to_night : GLOBAL_CONFIG.Snackbar.night_to_day)
     }
 
-    if (btf && btf.saveToLocal && typeof btf.saveToLocal.set === 'function') {
-      btf.saveToLocal.set('theme', mode, 2)
-    }
+    if (!isAuto) saveManualTheme(mode)
 
     runThemeChangeHooks(mode)
   }
 
-  function toggleTheme () {
+  function toggleTheme (isAuto) {
     var html = document.documentElement
     var current = html.getAttribute('data-theme') === 'dark' ? 'dark' : 'light'
-    applyTheme(current === 'dark' ? 'light' : 'dark')
+    applyTheme(current === 'dark' ? 'light' : 'dark', isAuto)
   }
 
   /* 文案跟着当前模式走：按钮上显示的是「下一站」而不是含糊的「切换」 */
@@ -78,7 +90,7 @@
     btn.dataset.themeToggleBound = '1'
 
     btn.addEventListener('click', function () {
-      toggleTheme()
+      toggleTheme(btn.dataset.autoThemeSwitch === '1')
       syncButton(btn)
     })
   }
